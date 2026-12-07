@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+
+- Focused fields get a thin, crisp blue edge instead of a dark ring; controls have square-ish 3px corners.
+- A field the theme shows inline (the status badge) takes the full width in the panel, like the others.
+- README: a demo GIF.
+
 ## 1.1.1
 
 - Sharper look: the button is called Quick edit (no clash with Redmine's Edit), buttons ignore the theme's shadows and press effects, the panel is a white card, the change count is a chip, Cancel and Save show their keys (Esc, Ctrl/Cmd+Enter), errors are an inline notice, and every control has the same size.

@@ -15,6 +15,7 @@
   --ie-error: #c8102e;
   --ie-error-ink: #8f0b22;
   --ie-error-tint: #fff5f6;
+  --ie-focus: #3d7fd1;
 }
 
 /* Buttons: the plugin's own, so themes' button shadows, bevels and press effects stay out. */
@@ -201,6 +202,7 @@ div.issue.details.ie-editing > .reaction { display: none !important; }
 
 /* themes dress some values up (a status badge, a priority icon): plain in edit mode */
 div.issue.details.ie-editing .attribute.ie-mounted .value {
+  display: block;
   width: auto;
   margin: 0;
   padding: 0;
@@ -226,7 +228,7 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
   margin: 0;
   padding: 0 10px;
   border: 1px solid var(--ie-line);
-  border-radius: 4px;
+  border-radius: 3px;
   box-shadow: none;
   background-color: #fff;
   color: var(--ie-ink);
@@ -244,13 +246,14 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
   background-position: right 11px center;
 }
 .ie-control select[multiple] { height: auto; padding: 4px; }
-.ie-control input:focus,
-.ie-control select:focus,
-.ie-control textarea:focus,
-.ie-note textarea:focus {
-  border-color: var(--ie-accent);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(8, 44, 80, .14);
+/* focus: a thin, crisp blue edge (no dark glow, no browser ring) */
+div.issue.details .ie-control input:focus,
+div.issue.details .ie-control select:focus,
+div.issue.details .ie-control textarea:focus,
+div.issue.details .ie-note textarea:focus {
+  border-color: var(--ie-focus);
+  outline: none !important;
+  box-shadow: 0 0 0 1px var(--ie-focus);
 }
 .ie-control input[type=checkbox], .ie-control input[type=radio] { accent-color: var(--ie-accent); }
 .ie-control .ie-choices { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 7px 0 3px; }
@@ -272,7 +275,7 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
   box-sizing: border-box;
   width: 100%;
   border: 1px solid var(--ie-line);
-  border-radius: 0 0 4px 4px;
+  border-radius: 0 0 3px 3px;
   background: #fff;
   color: var(--ie-ink);
   font-size: 14px;

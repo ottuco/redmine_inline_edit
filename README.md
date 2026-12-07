@@ -4,6 +4,8 @@
 
 A Redmine plugin that lets you edit a ticket right on its page, Jira style: press **Quick edit** (or click any field) and the ticket's details turn into an edit panel, with **Save changes** and **Cancel** on top. Every field, the subject and the description are edited in place and saved, with an optional note, in one go, without a page reload. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
 
+![Quick edit: the ticket becomes editable in place; a refused save, then status, assignee and note saved together, without a page refresh](docs/quick-edit-demo.gif)
+
 ## What it does
 
 - **Quick edit button and click-to-edit.** A Quick edit button sits at the top right of the ticket's details (on a phone, above them); clicking any field's value also opens the panel, with that field focused.
@@ -30,11 +32,11 @@ Known gaps:
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.1.1 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.1.2 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.1.1".
+3. Check Administration > Plugins lists "Inline edit 1.1.2".
 
 Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 
