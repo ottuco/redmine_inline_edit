@@ -1,0 +1,19 @@
+en:
+  inline_edit:
+    pending: "%{count} unsaved changes"
+    note: "Note (optional)"
+    save: "Save"
+    discard: "Discard"
+    none: "none"
+    edited: "edited"
+    not_saved: "Not saved (HTTP %{status}). Try again."
+    conflict: "Someone else changed this ticket meanwhile, so nothing was saved."
+    reload: "Reload the ticket (your unsaved changes are lost)."
+    done: "Done"
+    cancel: "Cancel"
+    edit: "Edit"
+    "yes": "Yes"
+    "no": "No"
+    settings:
+      excluded_fields: "Fields not edited inline"
+      excluded_fields_info: "Comma-separated: status_id, priority_id, assigned_to_id, category_id, fixed_version_id, start_date, due_date, done_ratio, estimated_hours, subject, description, cf_<id>."

@@ -1,0 +1,5 @@
+<p>
+  <label for="settings_excluded_fields"><%= l('inline_edit.settings.excluded_fields') %></label>
+  <%= text_field_tag 'settings[excluded_fields]', @settings['excluded_fields'], size: 60 %>
+  <em class="info"><%= l('inline_edit.settings.excluded_fields_info') %></em>
+</p>

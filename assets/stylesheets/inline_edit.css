@@ -1,0 +1,75 @@
+/* Inline edit for Redmine */
+div.issue.details .ie-editable { position: relative; }
+div.issue.details .ie-editable .value,
+div.issue.details .ie-editable h3 { cursor: pointer; }
+
+.ie-edit {
+  margin-left: .5ch;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+  vertical-align: middle;
+  line-height: 1;
+}
+.ie-editable:hover .ie-edit,
+.ie-edit:focus { opacity: .7; }
+.ie-edit:hover { opacity: 1; }
+
+.ie-pending {
+  margin-left: .5ch;
+  padding: 0 .4em;
+  border-radius: 3px;
+  background: #fff3cd;
+  color: #6b4f00;
+  font-weight: 600;
+}
+
+.ie-popover {
+  position: absolute;
+  z-index: 1000;
+  top: 100%;
+  left: 0;
+  min-width: 16em;
+  max-width: 40em;
+  margin-top: 2px;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0,0,0,.2);
+  white-space: normal;
+}
+div.description > .ie-popover { width: 100%; max-width: none; box-sizing: border-box; }
+.ie-popover .ie-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ie-popover .ie-textarea { display: block; }
+.ie-popover textarea { width: 100%; box-sizing: border-box; }
+.ie-popover .ie-actions { margin: 8px 0 0; }
+.ie-popover .ie-cancel-x { position: absolute; top: 2px; right: 4px; border: 0; background: transparent; cursor: pointer; font-size: 1.2em; }
+.ie-popover:has(.ie-cancel-x) { padding-right: 24px; }
+
+#ie-bar {
+  display: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 999;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0c36a;
+  border-radius: 4px;
+  background: #fffdf3;
+  box-shadow: 0 -2px 6px rgba(0,0,0,.12);
+}
+#ie-bar.open { display: block; }
+#ie-bar .ie-count { margin: 0 0 6px; font-weight: 600; }
+#ie-bar textarea { width: 100%; box-sizing: border-box; }
+#ie-bar .ie-buttons { margin: 6px 0 0; }
+#ie-bar #errorExplanation { width: auto; margin: 0 0 8px; }
+
+body.ie-busy .ie-edit, body.ie-busy .ie-popover { pointer-events: none; opacity: .5; }
+
+@media print {
+  #ie-bar, .ie-edit, .ie-pending, .ie-popover { display: none !important; }
+}
