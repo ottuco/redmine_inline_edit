@@ -6,7 +6,7 @@ module InlineEdit
   # form (rendered hidden on the same page) and submits it, so the server sees exactly what the Edit form would send.
   class Hooks < Redmine::Hook::ViewListener
     TEXT_KEYS = %w[
-      edit editing keys no_changes changes_one changes_other was save_changes saved cancel confirm_cancel note
+      edit editing no_changes changes_one changes_other was save_changes saved cancel confirm_cancel note
       note_hint none not_saved conflict reload yes no
     ].freeze
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Sharper look: the button is called Quick edit (no clash with Redmine's Edit), buttons ignore the theme's shadows and press effects, the panel is a white card, the change count is a chip, Cancel and Save show their keys (Esc, Ctrl/Cmd+Enter), errors are an inline notice, and every control has the same size.
+- Phones: Quick edit is a full-width button; in edit mode Cancel and Save sit in a bar at the bottom of the screen.
+
 ## 1.1.0
 
 - Jira-style edit mode replaces the per-field popovers: an Edit button (or a click on any field) turns the ticket's details into an edit panel, with Save changes and Cancel pinned on top and errors shown there.

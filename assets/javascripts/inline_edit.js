@@ -28,8 +28,6 @@
     progress: 'done_ratio', 'estimated-hours': 'estimated_hours'
   };
 
-  const PENCIL = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
-
   const $1 = (sel, root) => (root || document).querySelector(sel);
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const form = () => $1('form#issue-form');
@@ -159,7 +157,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ie-start';
-      btn.innerHTML = PENCIL + '<span></span>';
+      btn.innerHTML = BOLT + '<span></span>';
       $1('span', btn).textContent = text('edit');
       attrs.insertBefore(btn, attrs.firstChild);
     }
@@ -302,19 +300,22 @@
     });
   }
 
+  const MAC = /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
+  const BOLT = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M13 3 4 14h7l-1 7 9-11h-7l1-7z"/></svg>';
+
   function panelHead() {
     const head = document.createElement('div');
     head.className = 'ie-head';
     head.setAttribute('role', 'region');
     head.setAttribute('aria-label', text('editing'));
-    head.innerHTML = '<span class="ie-title"></span><span class="ie-count" aria-live="polite"></span>' +
-      '<span class="ie-keys"></span>' +
-      '<span class="ie-actions"><button type="button" class="ie-cancel"></button>' +
-      '<button type="button" class="ie-save"></button></span>';
-    $1('.ie-title', head).textContent = text('editing');
-    $1('.ie-keys', head).textContent = text('keys').replace('%{mod}', /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl');
-    $1('.ie-cancel', head).textContent = text('cancel');
-    $1('.ie-save', head).textContent = text('save_changes');
+    head.innerHTML = '<span class="ie-title">' + BOLT + '<span></span></span><span class="ie-count" aria-live="polite"></span>' +
+      '<span class="ie-actions">' +
+      '<button type="button" class="ie-cancel"><span></span><kbd aria-hidden="true">Esc</kbd></button>' +
+      '<button type="button" class="ie-save"><span></span><kbd aria-hidden="true"></kbd></button></span>';
+    $1('.ie-title span', head).textContent = text('editing');
+    $1('.ie-cancel span', head).textContent = text('cancel');
+    $1('.ie-save span', head).textContent = text('save_changes');
+    $1('.ie-save kbd', head).textContent = MAC ? '⌘ ↵' : 'Ctrl ↵';
     // the errors live in the head, so they stay in view with the buttons
     const errors = document.createElement('div');
     errors.className = 'ie-errors';
@@ -325,15 +326,18 @@
     return [anchor, head];
   }
 
-  // Keeps the head (buttons and errors) at the top of the window while the panel is in view. Themes often put
-  // the content in an overflow box, where position: sticky does nothing, so this pins it by hand.
+  // On a phone the head is a bar at the bottom of the screen (CSS); elsewhere it is pinned to the top of the
+  // window while the panel is in view. Themes often put the content in an overflow box, where position: sticky
+  // does nothing, so this pins it by hand.
+  const phone = window.matchMedia('(max-width: 699px)');
+
   function pin() {
     const head = $1('.ie-head');
     const anchor = $1('.ie-anchor');
     const d = details();
     if (!head || !anchor || !d) return;
     const r = d.getBoundingClientRect();
-    const stuck = anchor.getBoundingClientRect().top < 0 && r.bottom > head.offsetHeight + 60;
+    const stuck = !phone.matches && anchor.getBoundingClientRect().top < 0 && r.bottom > head.offsetHeight + 60;
     head.classList.toggle('ie-stuck', stuck);
     anchor.style.height = stuck ? head.offsetHeight + 'px' : '';
     head.style.left = stuck ? r.left + 'px' : '';
@@ -433,6 +437,7 @@
     const n = pending.size;
     const count = n === 0 ? text('no_changes') : (n === 1 ? text('changes_one') : text('changes_other')).replace('%{count}', n);
     $1('.ie-count', head).textContent = count;
+    $1('.ie-count', head).classList.toggle('ie-some', n > 0);
     const save = $1('.ie-save', head);
     if (!busy) save.disabled = n === 0 && noteText().trim() === '';
   }

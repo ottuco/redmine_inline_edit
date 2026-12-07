@@ -1,9 +1,8 @@
 en:
   inline_edit:
-    edit: "Edit"
-    editing: "Editing"
-    keys: "Esc to cancel, %{mod}+Enter to save"
-    no_changes: "No changes yet"
+    edit: "Quick edit"
+    editing: "Quick edit"
+    no_changes: "No changes"
     changes_one: "1 change"
     changes_other: "%{count} changes"
     was: "was %{value}"

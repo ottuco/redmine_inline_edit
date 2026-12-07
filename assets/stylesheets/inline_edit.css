@@ -3,12 +3,52 @@
   --ie-ink: #3e425a;
   --ie-muted: #717693;
   --ie-accent: #082c50;
-  --ie-surface: #f6f7fa;
+  --ie-accent-hover: #0d3d6c;
   --ie-line: #d1d3e0;
+  --ie-line-strong: #b4b8ca;
+  --ie-ghost: #eff0f4;
+  --ie-ghost-hover: #e6e8ee;
+  --ie-tint: #f6f7fa;
   --ie-changed: #c98a1b;
   --ie-changed-ink: #8a5d0b;
-  --ie-ghost: #eff0f4;
+  --ie-changed-tint: #fbf1de;
+  --ie-error: #c8102e;
+  --ie-error-ink: #8f0b22;
+  --ie-error-tint: #fff5f6;
 }
+
+/* Buttons: the plugin's own, so themes' button shadows, bevels and press effects stay out. */
+.ie-start,
+.ie-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  box-shadow: none;
+  background-image: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+.ie-start:hover, .ie-start:focus, .ie-start:active,
+.ie-head button:hover, .ie-head button:focus, .ie-head button:active {
+  box-shadow: none;
+  transform: none;
+  text-decoration: none;
+}
+.ie-start:focus-visible,
+.ie-head button:focus-visible { outline: 2px solid var(--ie-accent); outline-offset: 2px; }
+.ie-start svg, .ie-head svg { flex: none; }
 
 /* ---------- view mode ---------- */
 
@@ -19,22 +59,17 @@ div.issue.details .attributes { position: relative; }
   top: 0;
   right: 0;
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   height: 30px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: var(--ie-ghost);
+  padding: 0 10px;
+  border-color: var(--ie-ghost);
+  background-color: var(--ie-ghost);
   color: var(--ie-ink);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
+  font-weight: normal;
 }
-.ie-start:hover { background: #e3e5ec; }
-.ie-start:focus-visible { outline: 2px solid var(--ie-accent); outline-offset: 2px; }
-.ie-start.ie-saved { background: #e6f4ec; color: #1d6b3f; }
+.ie-start svg { color: var(--ie-accent); }
+.ie-start:hover, .ie-start:focus { border-color: var(--ie-ghost-hover); background-color: var(--ie-ghost-hover); color: var(--ie-ink); }
+.ie-start.ie-saved, .ie-start.ie-saved:hover { border-color: #d5eedf; background-color: #e6f4ec; color: #1d6b3f; }
+.ie-start.ie-saved svg { color: #1d6b3f; }
 
 div.issue.details:not(.ie-editing) .ie-editable .value,
 div.issue.details:not(.ie-editing) .ie-editable h3,
@@ -53,18 +88,22 @@ div.issue.details:not(.ie-editing) .ie-editable > .wiki:hover {
 /* ---------- edit mode: the panel ---------- */
 
 div.issue.details.ie-editing {
-  margin: 0 -16px;
-  padding: 0 16px 16px;
+  margin: 0 -17px;
+  padding: 0 16px 18px;
+  border: 1px solid var(--ie-line);
   border-top: 2px solid var(--ie-accent);
-  border-radius: 0 0 6px 6px;
-  background: var(--ie-surface);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(8, 44, 80, .05), 0 12px 28px -18px rgba(8, 44, 80, .35);
   animation: ie-enter .16s ease-out;
 }
 @keyframes ie-enter {
-  from { background-color: transparent; border-top-color: transparent; }
+  from { border-color: transparent; box-shadow: none; }
 }
 div.issue.details.ie-editing .ie-start,
-div.issue.details.ie-editing #sticky-issue-header { display: none !important; }
+div.issue.details.ie-editing #sticky-issue-header,
+div.issue.details.ie-editing > .next-prev-links,
+div.issue.details.ie-editing > .reaction { display: none !important; }
 
 .ie-head {
   position: relative;
@@ -72,46 +111,80 @@ div.issue.details.ie-editing #sticky-issue-header { display: none !important; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  margin: 0 -16px 14px;
+  gap: 8px 12px;
+  margin: 0 -16px 18px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--ie-line);
-  background: rgba(246, 247, 250, .96);
-  backdrop-filter: blur(4px);
+  border-radius: 4px 4px 0 0;
+  background: #fff;
 }
-.ie-head .ie-title { color: var(--ie-ink); font-size: 15px; font-weight: 600; }
-.ie-head .ie-count { color: var(--ie-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.ie-head .ie-keys { margin-left: auto; color: var(--ie-muted); font-size: 12px; }
-.ie-head .ie-actions { display: flex; gap: 8px; }
-.ie-head .ie-keys + .ie-actions { margin-left: 4px; }
-.ie-head button {
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.ie-head .ie-cancel { background: var(--ie-ghost); color: var(--ie-ink); }
-.ie-head .ie-cancel:hover { background: #e3e5ec; }
-.ie-head .ie-save { background: var(--ie-accent); color: #fff; }
-.ie-head .ie-save:hover:not(:disabled) { background: #0d3d6c; }
-.ie-head button:focus-visible { outline: 2px solid var(--ie-accent); outline-offset: 2px; }
-.ie-head button:disabled { opacity: .45; cursor: default; }
-.ie-head .ie-save.ie-working { opacity: .7; cursor: progress; }
 .ie-head.ie-stuck {
   position: fixed;
   top: 0;
   box-sizing: border-box;
   margin: 0;
-  box-shadow: 0 2px 10px rgba(8, 44, 80, .12);
+  border-top: 2px solid var(--ie-accent);
+  border-radius: 0;
+  box-shadow: 0 6px 16px -10px rgba(8, 44, 80, .45);
 }
+.ie-head .ie-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ie-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ie-head .ie-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ie-ghost);
+  color: var(--ie-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.ie-head .ie-count.ie-some { background: var(--ie-changed-tint); color: var(--ie-changed-ink); font-weight: 600; }
+.ie-head .ie-actions { display: flex; gap: 8px; margin-left: auto; }
 
+.ie-head .ie-cancel { border-color: var(--ie-line); background-color: #fff; color: var(--ie-ink); }
+.ie-head .ie-cancel:hover, .ie-head .ie-cancel:focus { border-color: var(--ie-line-strong); background-color: var(--ie-tint); color: var(--ie-ink); }
+.ie-head .ie-save { border-color: var(--ie-accent); background-color: var(--ie-accent); color: #fff; }
+.ie-head .ie-save:hover, .ie-head .ie-save:focus { border-color: var(--ie-accent-hover); background-color: var(--ie-accent-hover); color: #fff; }
+.ie-head .ie-save:disabled { border-color: #aab3c0; background-color: #aab3c0; color: #fff; opacity: 1; cursor: default; }
+.ie-head .ie-save.ie-working { cursor: progress; }
+.ie-head kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--ie-line);
+  border-radius: 3px;
+  background: none;
+  color: var(--ie-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+}
+.ie-head .ie-save kbd { border-color: rgba(255, 255, 255, .35); color: rgba(255, 255, 255, .8); }
+
+/* Errors of a refused save, in the head so they stay in view with the buttons. */
 .ie-errors { flex-basis: 100%; }
 .ie-errors:empty { display: none; }
-.ie-errors #errorExplanation { width: auto; margin: 4px 0 0; }
+.ie-head .ie-errors #errorExplanation {
+  width: auto;
+  margin: 2px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #f3c9cf;
+  border-left: 3px solid var(--ie-error);
+  border-radius: 4px;
+  background: var(--ie-error-tint);
+  color: var(--ie-error-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ie-head .ie-errors #errorExplanation::before,
+.ie-head .ie-errors #errorExplanation svg { display: none; }
+.ie-head .ie-errors #errorExplanation ul { margin: 0; padding-left: 16px; }
+.ie-head .ie-errors #errorExplanation p { margin: 0; }
+.ie-head .ie-errors #errorExplanation a { color: inherit; font-weight: 600; text-decoration: underline; }
 
 /* ---------- edit mode: fields ---------- */
 
@@ -122,19 +195,20 @@ div.issue.details.ie-editing #sticky-issue-header { display: none !important; }
 
 .ie-editing .attribute { position: relative; }
 .ie-editing .attribute .label { padding-left: 10px; }
-.ie-editing .attribute.ie-mounted { min-height: 36px; }
-.ie-editing .attribute.ie-mounted .label { padding-top: 7px; }
-.ie-editing .attribute.ie-readonly .value { opacity: .55; }
+.ie-editing .attribute.ie-mounted { min-height: 38px; }
+.ie-editing .attribute.ie-mounted .label { padding-top: 8px; }
+.ie-editing .attribute.ie-readonly .value { color: var(--ie-muted); }
+
 /* themes dress some values up (a status badge, a priority icon): plain in edit mode */
 div.issue.details.ie-editing .attribute.ie-mounted .value {
   width: auto;
   margin: 0;
   padding: 0;
-  text-align: left;
   border: 0;
   background: none;
   color: inherit;
   font-size: inherit;
+  text-align: left;
   text-transform: none;
   letter-spacing: normal;
   flex: 1 1 0;     /* in a flex row, take the space left by the label rather than the select's width */
@@ -147,23 +221,27 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
 .ie-control select {
   box-sizing: border-box;
   width: 100%;
-  max-width: 20em;
-  height: 30px;
+  max-width: 300px;
+  height: 32px;
   margin: 0;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid var(--ie-line);
   border-radius: 4px;
+  box-shadow: none;
   background-color: #fff;
   color: var(--ie-ink);
   font: inherit;
   font-size: 14px;
+  transition: border-color .12s, box-shadow .12s;
 }
+.ie-control input:not([type=checkbox]):not([type=radio]):hover,
+.ie-control select:hover { border-color: var(--ie-line-strong); }
 .ie-control select:not([multiple]) {
-  padding-right: 28px;
+  padding-right: 30px;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='none' stroke='%23717693' stroke-width='1.5' d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 10px center;
+  background-position: right 11px center;
 }
 .ie-control select[multiple] { height: auto; padding: 4px; }
 .ie-control input:focus,
@@ -174,15 +252,18 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
   outline: none;
   box-shadow: 0 0 0 3px rgba(8, 44, 80, .14);
 }
-.ie-control .ie-choices { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0 2px; }
-.ie-control .ie-choices label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: normal; }
+.ie-control input[type=checkbox], .ie-control input[type=radio] { accent-color: var(--ie-accent); }
+.ie-control .ie-choices { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 7px 0 3px; }
+.ie-control .ie-choices label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; }
 .ie-control .ie-choices br { display: none; }
+.ie-editing .attribute.ie-mounted .value > .ie-control > input[type=checkbox] { margin-top: 9px; }
 
-.ie-editing div.subject .ie-control { display: flow-root; margin: 4px 0 2px; } /* sits beside the avatar */
+.ie-editing div.subject .ie-control { display: flow-root; margin: 2px 0 4px; } /* sits beside the avatar */
 .ie-control input.ie-subject-input:not([type=checkbox]) {
   max-width: none;
-  height: 40px;
-  font-size: 1.35em;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 1.4em;
   font-weight: 500;
 }
 
@@ -195,16 +276,16 @@ div.issue.details.ie-editing .attribute.ie-mounted .value::after { display: none
   background: #fff;
   color: var(--ie-ink);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
-div.description.ie-new-description { margin-top: 8px; }
+div.description.ie-new-description { margin-top: 12px; }
 
 /* The one loud thing: a changed field carries an amber rule and says what it was. */
 .ie-editing .ie-changed::before {
   content: "";
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 3px;
+  bottom: 3px;
   left: 0;
   width: 3px;
   border-radius: 2px;
@@ -217,13 +298,15 @@ div.description.ie-new-description { margin-top: 8px; }
 .ie-editing .ie-changed .ie-control input:not([type=checkbox]):not([type=radio]),
 .ie-editing .ie-changed .ie-control select,
 .ie-editing .ie-changed .ie-control textarea { border-color: var(--ie-changed); }
-.ie-was { margin-top: 3px; color: var(--ie-changed-ink); font-size: 12px; }
+.ie-editing .ie-changed > .label,
+.ie-editing .ie-changed > .label a { color: var(--ie-changed-ink); }
+.ie-was { margin: 4px 0 2px; color: var(--ie-changed-ink); font-size: 12px; }
 .ie-was:empty { display: none; }
 
 /* ---------- edit mode: the note ---------- */
 
-.ie-note { margin: 16px 0 4px; }
-.ie-note label { display: block; margin: 0 0 6px; color: var(--ie-ink); font-weight: 600; }
+.ie-note { margin: 18px 0 4px; }
+.ie-note label { display: block; margin: 0 0 6px; color: var(--ie-ink); font-size: 14px; font-weight: 600; }
 
 /* ---------- busy, small screens, motion, print ---------- */
 
@@ -232,22 +315,44 @@ body.ie-busy .ie-editing .ie-note { pointer-events: none; opacity: .6; }
 body.ie-busy form#issue-form.ie-new { cursor: progress; }
 
 @media (max-width: 899px) {
-  .ie-head .ie-keys { display: none; }
-  .ie-head .ie-actions { margin-left: auto; }
+  .ie-head kbd { display: none; }
 }
+/* Phones: the head becomes a bar at the bottom of the screen, within thumb reach. */
 @media (max-width: 699px) {
-  div.issue.details.ie-editing { margin: 0 -8px; padding: 0 8px 12px; }
-  .ie-head { margin: 0 -8px 12px; padding: 8px; }
-  .ie-head.ie-stuck { margin: 0; }
-  .ie-head .ie-actions { width: 100%; }
-  .ie-head .ie-actions button { flex: 1; }
+  .ie-start {
+    position: static;
+    display: flex;
+    width: 100%;
+    height: 38px;
+    margin: 0 0 12px;
+  }
+  div.issue.details.ie-editing { margin: 0 -9px; padding: 0 8px 110px; }
+  .ie-head,
+  .ie-head.ie-stuck {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1000;
+    margin: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ie-line);
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: 0 -8px 24px -12px rgba(8, 44, 80, .35);
+  }
+  .ie-head .ie-title { display: none; }
+  .ie-head .ie-errors { order: -1; max-height: 35vh; overflow: auto; }
+  .ie-head .ie-actions { flex: 1; }
+  .ie-head .ie-actions button { flex: 1; height: 40px; }
   .ie-control input:not([type=checkbox]):not([type=radio]), .ie-control select { max-width: 100%; }
-  .ie-start { position: static; margin: 0 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   div.issue.details.ie-editing { animation: none; }
-  .ie-start, div.issue.details .ie-editable .value, div.issue.details .ie-editable h3 { transition: none; }
+  .ie-start, .ie-head button, .ie-control input, .ie-control select,
+  div.issue.details .ie-editable .value, div.issue.details .ie-editable h3 { transition: none; }
 }
 @media print {
-  .ie-start, .ie-head, .ie-errors, .ie-note, .ie-was { display: none !important; }
+  .ie-start, .ie-head, .ie-note, .ie-was { display: none !important; }
 }

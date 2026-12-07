@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/ottuco/redmine_inline_edit/actions/workflows/ci.yml/badge.svg)](https://github.com/ottuco/redmine_inline_edit/actions/workflows/ci.yml)
 
-A Redmine plugin that lets you edit a ticket right on its page, Jira style: press **Edit** (or click any field) and the ticket's details turn into an edit panel, with **Save changes** and **Cancel** on top. Every field, the subject and the description are edited in place and saved, with an optional note, in one go, without a page reload. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
+A Redmine plugin that lets you edit a ticket right on its page, Jira style: press **Quick edit** (or click any field) and the ticket's details turn into an edit panel, with **Save changes** and **Cancel** on top. Every field, the subject and the description are edited in place and saved, with an optional note, in one go, without a page reload. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
 
 ## What it does
 
-- **Edit button and click-to-edit.** An Edit button sits at the top right of the ticket's details; clicking any field's value also opens the panel, with that field focused.
+- **Quick edit button and click-to-edit.** A Quick edit button sits at the top right of the ticket's details (on a phone, above them); clicking any field's value also opens the panel, with that field focused.
 - **Everything in place.** Status, priority, assignee, category, target version, start and due dates, % done, estimated time, the custom fields of the block, the subject and the description (Markdown or Textile toolbar with Edit and Preview tabs) become controls where they are shown. A ticket without a description gets a box to write one.
-- **The buttons stay on top.** The panel's head (change count, Cancel, Save changes, and any error) stays pinned at the top of the window while you scroll.
+- **The buttons stay in reach.** The panel's head (change count, Cancel, Save changes, and any error) stays pinned at the top of the window while you scroll; on a phone it is a bar at the bottom of the screen.
 - **You see what will change.** A changed field gets an amber mark and a "was ..." line with its old value.
 - **Save sends everything in one request.** A status change, a new assignee and a note land together, as one history entry. That matters when a rule needs them together, for example a workflow that requires a field for a status, or a plugin that refuses a status without a new assignee or a note.
 - **A refused save changes nothing.** The error shows in the panel's head and your changes stay, so you fix the one thing and save again. If someone else changed the ticket meanwhile, nothing is overwritten.
@@ -30,11 +30,11 @@ Known gaps:
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.1.0 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.1.1 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.1.0".
+3. Check Administration > Plugins lists "Inline edit 1.1.1".
 
 Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 

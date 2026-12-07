@@ -17,7 +17,7 @@ test('1. status, assignee and note are saved together in one request, without a 
   const noReload = await markNoReload(page);
 
   await enterEdit(page);
-  await expect(head(page).locator('.ie-count')).toHaveText('No changes yet');
+  await expect(head(page).locator('.ie-count')).toHaveText('No changes');
   await pick(page, 'status', 'Feedback');
   await pick(page, 'assigned-to', 'Karim Aziz');
   await expect(head(page).locator('.ie-count')).toHaveText('2 changes');
