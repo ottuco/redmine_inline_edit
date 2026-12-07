@@ -2,7 +2,8 @@
 
 require File.expand_path('../test_helper', __dir__)
 
-# The editor is added to the ticket page only, and only for people who may edit the ticket's fields.
+# The editor is added to the ticket page, only for people who may edit the ticket's fields, and the no-reload
+# submit to the new-ticket page.
 class InlineEditHooksTest < Redmine::IntegrationTest
   fixtures :projects, :users, :email_addresses, :user_preferences, :members, :member_roles, :roles,
            :enabled_modules, :issue_statuses, :trackers, :projects_trackers, :issues, :enumerations,
@@ -42,9 +43,18 @@ class InlineEditHooksTest < Redmine::IntegrationTest
     assert_select SCRIPT, 0
   end
 
+  def test_new_ticket_page_gets_the_no_reload_submit
+    log_user('jsmith', 'jsmith')
+    get '/projects/ecookbook/issues/new'
+
+    assert_response :success
+    assert_select SCRIPT, 1
+    assert_includes response.body, '"mode":"new"'
+  end
+
   def test_no_editor_on_other_pages
     log_user('jsmith', 'jsmith')
-    ['/issues/1/edit', '/projects/ecookbook/issues/new', '/projects/ecookbook/issues'].each do |path|
+    ['/issues/1/edit', '/projects/ecookbook/issues'].each do |path|
       get path
       assert_response :success
       assert_select SCRIPT, 0, "no editor on #{path}"

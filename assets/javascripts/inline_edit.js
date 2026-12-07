@@ -1,13 +1,18 @@
 /*
- * Inline edit for Redmine (MIT). Edit ticket fields on the ticket page and save them, with a note,
- * in one request.
+ * Inline edit for Redmine (MIT).
  *
- * The ticket page already holds Redmine's own edit form (#issue-form, hidden in #update). That form
- * is the single source of truth: an inline editor shows a copy of a form field and writes every
- * change back into the real field, a status change runs Redmine's own form refresh (updateIssueFrom),
- * and Save submits the whole form. The server therefore gets exactly what the Edit form would send:
- * one request, one transaction, every workflow rule and validation applies, and a refused save
- * changes nothing.
+ * Ticket page: an Edit button (or a click on any field) turns the ticket's details into an edit panel: subject,
+ * fields and description become editable in place, with Save and Cancel at the top. Save sends everything, with an
+ * optional note, in one request, without a page reload.
+ *
+ * The ticket page already holds Redmine's own edit form (#issue-form, hidden in #update). That form is the single
+ * source of truth: each control in the panel is a copy of a form field and writes every change back into the real
+ * field, a status change runs Redmine's own form refresh (updateIssueFrom), and Save submits the whole form. The
+ * server therefore gets exactly what the Edit form would send: one request, one transaction, every workflow rule
+ * and validation applies, and a refused save changes nothing.
+ *
+ * New-ticket page: the form is sent without a page reload; when it is refused the errors appear on top of the form
+ * as it is, and when it is accepted the browser goes to the new ticket.
  */
 (function () {
   'use strict';
@@ -23,12 +28,17 @@
     progress: 'done_ratio', 'estimated-hours': 'estimated_hours'
   };
 
+  const PENCIL = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+
   const $1 = (sel, root) => (root || document).querySelector(sel);
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const form = () => $1('form#issue-form');
   const details = () => $1('div.issue.details');
 
-  let baseline = new Map(); // field key -> serialized state when the page (or the last save) loaded
+  let editing = false;
+  let baseline = new Map(); // field key -> serialized state when edit mode started
+  let was = new Map();      // field key -> what the field showed when edit mode started
+  let redrawn = false;      // Redmine redrew the form while editing
   let busy = false;
   let observer = null;
 
@@ -89,10 +99,10 @@
 
   const serialize = (key) => JSON.stringify(controlsFor(key).map(stateOf));
 
-  // What the field now holds, for the "→ new value" mark.
+  // What the field holds, in words, for the "was ..." hint.
   function display(key) {
     const visible = controlsFor(key).filter((el) => el.type !== 'hidden');
-    if (visible.some((el) => el.tagName === 'TEXTAREA')) return text('edited');
+    if (visible.some((el) => el.tagName === 'TEXTAREA')) return '';
     const parts = [];
     visible.forEach((el) => {
       if (el.tagName === 'SELECT') {
@@ -113,120 +123,72 @@
 
   /* ---------- the editable places on the page ---------- */
 
-  // [{key, host}]: host is where the pencil and the "→ new value" mark go.
+  // [{key, row, kind}]: kind is 'attr' (a row of the fields grid), 'subject' or 'description'.
   function targets() {
     const list = [];
     const d = details();
     if (!d) return list;
     $all('.attributes .attribute', d).forEach((row) => {
       const key = keyOf(row);
-      const host = $1('.value', row);
-      if (key && host) list.push({ key: key, host: host, row: row });
+      if (key && $1('.value', row)) list.push({ key: key, row: row, kind: 'attr' });
     });
-    const subject = $1('div.subject h3', d);
-    if (subject) list.push({ key: 'subject', host: subject, row: subject.closest('div.subject') });
+    const subject = $1('div.subject', d);
+    if (subject && $1('h3', subject)) list.push({ key: 'subject', row: subject, kind: 'subject' });
     const description = $1('div.description', d);
-    if (description) {
-      const label = $1(':scope > p strong', description) || $1('p', description);
-      if (label) list.push({ key: 'description', host: label.parentNode, row: description });
-    }
+    if (description) list.push({ key: 'description', row: description, kind: 'description' });
     return list;
-  }
-
-  function decorate() {
-    targets().forEach((t) => {
-      if (!editable(t.key)) return;
-      t.row.classList.add('ie-editable');
-      t.row.dataset.ieKey = t.key;
-      if (!$1(':scope > .ie-edit', t.host)) {
-        const pencil = document.createElement('button');
-        pencil.type = 'button';
-        pencil.className = 'ie-edit';
-        pencil.title = text('edit');
-        pencil.setAttribute('aria-label', text('edit'));
-        pencil.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
-        t.host.appendChild(pencil);
-      }
-      if (!baseline.has(t.key)) baseline.set(t.key, serialize(t.key));
-    });
-    refreshMarks();
   }
 
   function pendingKeys() {
     // a field that turned read-only (no control left in the form) keeps its value: not a change
-    return targets().map((t) => t.key)
-      .filter((key) => baseline.has(key) && controlsFor(key).length > 0 && serialize(key) !== baseline.get(key));
+    return Array.from(baseline.keys())
+      .filter((key) => controlsFor(key).length > 0 && serialize(key) !== baseline.get(key));
   }
 
-  function refreshMarks() {
-    const pending = new Set(pendingKeys());
-    targets().forEach((t) => {
-      let mark = $1(':scope > .ie-pending', t.host);
-      if (pending.has(t.key)) {
-        if (!mark) {
-          mark = document.createElement('span');
-          mark.className = 'ie-pending';
-          const pencil = $1(':scope > .ie-edit', t.host);
-          t.host.insertBefore(mark, pencil);
-        }
-        mark.textContent = '→ ' + display(t.key);
-      } else if (mark) {
-        mark.remove();
-      }
+  /* ---------- view mode: the Edit button and clickable fields ---------- */
+
+  function decorate() {
+    const d = details();
+    const list = targets().filter((t) => editable(t.key));
+    list.forEach((t) => {
+      t.row.classList.add('ie-editable');
+      t.row.dataset.ieKey = t.key;
     });
-    renderBar(pending.size);
-  }
-
-  /* ---------- the inline editor (popover) ---------- */
-
-  let open = null; // {key, popover, saved: [states], realControls}
-
-  function closeEditor(revert) {
-    if (!open) return;
-    if (revert) {
-      open.realControls.forEach((el, i) => setState(el, open.saved[i]));
-      fireRefresh(open.realControls);
+    const attrs = $1('.attributes', d);
+    if (list.length && attrs && !$1('.ie-start', d)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ie-start';
+      btn.innerHTML = PENCIL + '<span></span>';
+      $1('span', btn).textContent = text('edit');
+      attrs.insertBefore(btn, attrs.firstChild);
     }
-    open.popover.remove();
-    open = null;
-    refreshMarks();
   }
 
-  // A status (or tracker...) change runs Redmine's own form refresh, set on the control as onchange.
-  function fireRefresh(controls) {
-    controls.forEach((el) => {
-      if (el.getAttribute('onchange')) el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  }
+  /* ---------- edit mode ---------- */
 
-  function buildEditor(key) {
+  // Builds the panel's copy of one field. Only the field's own controls are copied: other plugins may wrap a
+  // select in a widget of their own (a search box, a "clear" button) that would not work in a copy.
+  function buildControl(key) {
     const real = controlsFor(key);
-    const popover = document.createElement('div');
-    popover.className = 'ie-popover';
-    popover.setAttribute('role', 'dialog');
-    let copies;
+    const wrap = document.createElement('div');
+    wrap.className = 'ie-control';
 
     const textarea = real.find((el) => el.tagName === 'TEXTAREA');
     if (textarea) {
       const copy = document.createElement('textarea');
       copy.className = 'wiki-edit';
-      copy.rows = 10;
+      copy.id = 'ie_' + (textarea.id || key);
+      copy.rows = Math.min(Math.max(textarea.value.split('\n').length + 2, 8), 24);
       copy.value = textarea.value;
-      const wrap = document.createElement('div');
-      wrap.className = 'ie-field ie-textarea';
+      wrap.classList.add('ie-textarea');
       wrap.appendChild(copy);
-      popover.appendChild(wrap);
-      copies = [copy];
-      open = { key: key, popover: popover, saved: real.map(stateOf), realControls: [textarea] };
-      return { popover: popover, copies: copies, reals: [textarea], wiki: copy };
+      return { node: wrap, copies: [copy], reals: [textarea], wiki: copy };
     }
 
-    // Copy only the field's own controls: other plugins may wrap a select in a widget of their own
-    // (a search box, a "clear" button) that would not work in a copy.
     const visible = real.filter((el) => el.type !== 'hidden');
-    const wrap = document.createElement('div');
-    wrap.className = 'ie-field';
     let reals;
+    let copies;
     if (visible.some((el) => el.type === 'checkbox' || el.type === 'radio')) {
       // a check box or radio group: copy the group with its labels, keep only the field's controls
       const group = visible[0].closest('.check_box_group') || visible[0].closest('p') || visible[0].parentNode;
@@ -239,7 +201,9 @@
       all.forEach((el, i) => {
         if (real.includes(el)) { reals.push(el); copies.push(copiesAll[i]); } else copiesAll[i].remove();
       });
-      $all('a, script', clone).forEach((n) => n.remove());
+      $all('a, script, .icon-only', clone).forEach((n) => n.remove());
+      clone.removeAttribute('id');
+      clone.className = 'ie-choices';
       wrap.appendChild(clone);
     } else {
       reals = visible;
@@ -250,21 +214,51 @@
       });
     }
     copies.forEach((el, i) => {
-      ['name', 'onchange', 'form', 'style', 'hidden', 'tabindex', 'aria-hidden', 'class'].forEach((a) => el.removeAttribute(a));
+      ['name', 'onchange', 'form', 'style', 'hidden', 'tabindex', 'aria-hidden', 'class', 'size'].forEach((a) => el.removeAttribute(a));
       if (el.type === 'radio') el.setAttribute('name', 'ie_' + key); // radios of one group exclude each other
       if (el.id) el.id = 'ie_' + el.id;
       copyControl(reals[i], el);
     });
     $all('label[for]', wrap).forEach((l) => l.setAttribute('for', 'ie_' + l.getAttribute('for')));
-    popover.appendChild(wrap);
-    open = { key: key, popover: popover, saved: reals.map(stateOf), realControls: reals };
-    return { popover: popover, copies: copies, reals: reals };
+    if (key === 'subject') copies[0].classList.add('ie-subject-input');
+    return { node: wrap, copies: copies, reals: reals };
   }
 
-  function openEditor(target) {
-    closeEditor(false);
-    const ed = buildEditor(target.key);
-    const single = ed.copies.length === 1 && ed.copies[0].tagName === 'SELECT' && !ed.copies[0].multiple;
+  function toolbar(textarea) {
+    if (typeof window.jsToolBar !== 'function') return;
+    const tb = new window.jsToolBar(textarea);
+    if (cfg.helpUrl) tb.setHelpLink(cfg.helpUrl);
+    if (cfg.previewUrl) tb.setPreviewUrl(cfg.previewUrl);
+    tb.draw();
+  }
+
+  // Puts the field's control in its place on the page; the shown value is hidden, not removed.
+  function mount(t) {
+    unmount(t);
+    const ed = buildControl(t.key);
+    t.row.classList.add('ie-mounted');
+    t.row.classList.remove('ie-readonly');
+    t.row.dataset.ieKey = t.key;
+    if (t.kind === 'attr') {
+      const value = $1('.value', t.row);
+      if (!$1(':scope > .ie-view', value)) {
+        const view = document.createElement('div');
+        view.className = 'ie-view';
+        while (value.firstChild) view.appendChild(value.firstChild);
+        value.appendChild(view);
+      }
+      value.appendChild(ed.node);
+      const hint = document.createElement('div');
+      hint.className = 'ie-was';
+      value.appendChild(hint);
+    } else if (t.kind === 'subject') {
+      $1('h3', t.row).insertAdjacentElement('afterend', ed.node);
+    } else {
+      const label = $1(':scope > p', t.row);
+      if (label) label.insertAdjacentElement('afterend', ed.node);
+      else t.row.appendChild(ed.node);
+    }
+    if (ed.wiki) toolbar(ed.wiki);
 
     const sync = () => {
       ed.copies.forEach((c, i) => copyControl(c, ed.reals[i]));
@@ -275,64 +269,172 @@
       c.addEventListener('change', () => {
         sync();
         fireRefresh(ed.reals); // once per change: a select fires both input and change
-        if (single) closeEditor(false);
       });
     });
-
-    if (!single) {
-      const actions = document.createElement('p');
-      actions.className = 'ie-actions';
-      actions.innerHTML = '<button type="button" class="ie-done"></button> <button type="button" class="ie-cancel"></button>';
-      $1('.ie-done', actions).textContent = text('done');
-      $1('.ie-cancel', actions).textContent = text('cancel');
-      ed.popover.appendChild(actions);
-    } else {
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'ie-cancel ie-cancel-x';
-      cancel.setAttribute('aria-label', text('cancel'));
-      cancel.textContent = '×';
-      ed.popover.appendChild(cancel);
-    }
-
-    target.row.appendChild(ed.popover);
-    if (ed.wiki && typeof window.jsToolBar === 'function') {
-      ed.wiki.id = 'ie_description';
-      const toolbar = new window.jsToolBar(ed.wiki);
-      if (cfg.helpUrl) toolbar.setHelpLink(cfg.helpUrl);
-      if (cfg.previewUrl) toolbar.setPreviewUrl(cfg.previewUrl);
-      toolbar.draw();
-    }
-    const first = ed.copies.find((c) => c.type !== 'hidden');
-    if (first) first.focus();
+    t.row._ie = { reals: ed.reals, copies: ed.copies };
   }
 
-  /* ---------- the save bar ---------- */
+  function unmount(t) {
+    $all('.ie-control, .ie-was', t.row).forEach((n) => n.remove()); // a toolbar sits inside its .ie-control
+    t.row.classList.remove('ie-mounted', 'ie-changed');
+    delete t.row._ie;
+  }
 
-  function bar() {
-    let el = $1('#ie-bar');
-    if (el) return el;
-    el = document.createElement('div');
-    el.id = 'ie-bar';
-    el.innerHTML = '<div class="ie-errors"></div><p class="ie-count"></p>' +
-      '<textarea id="ie_notes" class="wiki-edit" rows="3"></textarea>' +
-      '<p class="ie-buttons"><button type="button" class="ie-save"></button> <button type="button" class="ie-discard"></button></p>';
-    $1('#ie_notes', el).setAttribute('placeholder', text('note'));
-    $1('.ie-save', el).textContent = text('save');
-    $1('.ie-discard', el).textContent = text('discard');
-    if (!$1('#issue_notes', form())) $1('#ie_notes', el).remove(); // no permission to add notes
-    details().insertAdjacentElement('afterend', el);
-    const notes = $1('#ie_notes', el);
-    if (notes) {
-      notes.addEventListener('input', () => renderBar(pendingKeys().length));
-      if (typeof window.jsToolBar === 'function') {
-        const toolbar = new window.jsToolBar(notes);
-        if (cfg.helpUrl) toolbar.setHelpLink(cfg.helpUrl);
-        if (cfg.previewUrl) toolbar.setPreviewUrl(cfg.previewUrl);
-        toolbar.draw();
+  // (Re)builds every control whose form field is new or was replaced; read-only fields show as text.
+  function mountAll() {
+    targets().forEach((t) => {
+      const current = t.row._ie;
+      const fresh = current && current.reals.every((el) => el.isConnected && !el.disabled);
+      if (editable(t.key)) {
+        if (!fresh) mount(t);
+        if (!baseline.has(t.key)) { baseline.set(t.key, serialize(t.key)); was.set(t.key, display(t.key)); }
+      } else {
+        unmount(t);
+        if (t.kind === 'attr') t.row.classList.add('ie-readonly');
       }
+    });
+  }
+
+  // A status (or tracker...) change runs Redmine's own form refresh, set on the control as onchange.
+  function fireRefresh(controls) {
+    controls.forEach((el) => {
+      if (el.getAttribute('onchange')) el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  function panelHead() {
+    const head = document.createElement('div');
+    head.className = 'ie-head';
+    head.setAttribute('role', 'region');
+    head.setAttribute('aria-label', text('editing'));
+    head.innerHTML = '<span class="ie-title"></span><span class="ie-count" aria-live="polite"></span>' +
+      '<span class="ie-keys"></span>' +
+      '<span class="ie-actions"><button type="button" class="ie-cancel"></button>' +
+      '<button type="button" class="ie-save"></button></span>';
+    $1('.ie-title', head).textContent = text('editing');
+    $1('.ie-keys', head).textContent = text('keys').replace('%{mod}', /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl');
+    $1('.ie-cancel', head).textContent = text('cancel');
+    $1('.ie-save', head).textContent = text('save_changes');
+    // the errors live in the head, so they stay in view with the buttons
+    const errors = document.createElement('div');
+    errors.className = 'ie-errors';
+    errors.setAttribute('aria-live', 'assertive');
+    head.appendChild(errors);
+    const anchor = document.createElement('div');
+    anchor.className = 'ie-anchor';
+    return [anchor, head];
+  }
+
+  // Keeps the head (buttons and errors) at the top of the window while the panel is in view. Themes often put
+  // the content in an overflow box, where position: sticky does nothing, so this pins it by hand.
+  function pin() {
+    const head = $1('.ie-head');
+    const anchor = $1('.ie-anchor');
+    const d = details();
+    if (!head || !anchor || !d) return;
+    const r = d.getBoundingClientRect();
+    const stuck = anchor.getBoundingClientRect().top < 0 && r.bottom > head.offsetHeight + 60;
+    head.classList.toggle('ie-stuck', stuck);
+    anchor.style.height = stuck ? head.offsetHeight + 'px' : '';
+    head.style.left = stuck ? r.left + 'px' : '';
+    head.style.width = stuck ? r.width + 'px' : '';
+  }
+
+  function noteBox() {
+    if (!$1('#issue_notes', form())) return null; // no permission to add notes
+    const box = document.createElement('div');
+    box.className = 'ie-note';
+    box.innerHTML = '<label for="ie_notes"></label><textarea id="ie_notes" class="wiki-edit" rows="3"></textarea>';
+    $1('label', box).textContent = text('note');
+    $1('textarea', box).placeholder = text('note_hint');
+    return box;
+  }
+
+  function enterEdit(focusKey) {
+    if (busy) return;
+    const d = details();
+    if (!editing) {
+      editing = true;
+      redrawn = false;
+      baseline = new Map();
+      was = new Map();
+      d.classList.add('ie-editing');
+      const [anchor, head] = panelHead();
+      d.insertBefore(head, d.firstChild);
+      d.insertBefore(anchor, head);
+      const attrs = $1('.attributes', d);
+      // a ticket without a description has no description block: add one to type it in
+      if (!$1('div.description', d) && editable('description') && attrs) {
+        const desc = document.createElement('div');
+        desc.className = 'description ie-new-description';
+        desc.innerHTML = '<p><strong></strong></p>';
+        $1('strong', desc).textContent = text('description');
+        attrs.insertAdjacentElement('afterend', desc);
+      }
+      const note = noteBox();
+      if (note) {
+        (attrs || d.lastElementChild).insertAdjacentElement('afterend', note);
+        toolbar($1('textarea', note));
+        $1('#ie_notes').addEventListener('input', refreshMarks);
+      }
+      mountAll();
     }
-    return el;
+    refreshMarks();
+    focusField(focusKey);
+    pin();
+  }
+
+  function focusField(key) {
+    const t = key && targets().find((x) => x.key === key);
+    const copies = (t && t.row._ie && t.row._ie.copies) || [];
+    const first = copies.find((c) => c.type !== 'hidden') ||
+      $1('.attribute.ie-mounted .ie-control input, .attribute.ie-mounted .ie-control select', details());
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  // Leaves edit mode without asking the server (nothing changed, so the page still shows the truth).
+  function exitLocal() {
+    const d = details();
+    targets().forEach((t) => {
+      unmount(t);
+      t.row.classList.remove('ie-readonly');
+      const view = $1('.value > .ie-view', t.row);
+      if (view) { while (view.firstChild) view.parentNode.insertBefore(view.firstChild, view); view.remove(); }
+    });
+    $all('.ie-anchor, .ie-head, .ie-note, .ie-new-description', d).forEach((n) => n.remove());
+    d.classList.remove('ie-editing');
+    editing = false;
+    baseline = new Map();
+    was = new Map();
+  }
+
+  function cancel(ask) {
+    if (!editing || busy) return;
+    const dirty = pendingKeys().length > 0 || noteText().trim() !== '';
+    if (dirty && ask && !window.confirm(text('confirm_cancel'))) return;
+    if (dirty || redrawn) discard();
+    else exitLocal();
+  }
+
+  function refreshMarks() {
+    if (!editing) return;
+    const pending = new Set(pendingKeys());
+    targets().forEach((t) => {
+      const changed = pending.has(t.key);
+      t.row.classList.toggle('ie-changed', changed);
+      const hint = $1('.ie-was', t.row);
+      if (hint) {
+        const old = was.get(t.key);
+        hint.textContent = changed && old ? text('was').replace('%{value}', old) : '';
+      }
+    });
+    const head = $1('.ie-head');
+    if (!head) return;
+    const n = pending.size;
+    const count = n === 0 ? text('no_changes') : (n === 1 ? text('changes_one') : text('changes_other')).replace('%{count}', n);
+    $1('.ie-count', head).textContent = count;
+    const save = $1('.ie-save', head);
+    if (!busy) save.disabled = n === 0 && noteText().trim() === '';
   }
 
   function noteText() {
@@ -340,26 +442,17 @@
     return notes ? notes.value : '';
   }
 
-  function renderBar(count) {
-    const el = $1('#ie-bar');
-    const show = count > 0 || noteText().trim() !== '' || (el && $1('.ie-errors', el).childNodes.length > 0);
-    if (!show) { if (el) el.classList.remove('open'); return; }
-    const b = el || bar();
-    $1('.ie-count', b).textContent = text('pending').replace('%{count}', count);
-    b.classList.add('open');
-  }
-
   function showErrors(html) {
-    const box = $1('.ie-errors', bar());
+    const box = $1('.ie-errors');
+    if (!box) return;
     box.innerHTML = '';
     if (html) {
       const div = document.createElement('div');
       div.id = 'errorExplanation';
       div.innerHTML = html;
       box.appendChild(div);
-      bar().classList.add('open');
-      box.scrollIntoView({ block: 'nearest' });
     }
+    pin();
   }
 
   /* ---------- talking to the server ---------- */
@@ -380,7 +473,9 @@
   }
 
   function render(doc) {
-    closeEditor(false);
+    editing = false;
+    baseline = new Map();
+    was = new Map();
     ['div.issue.details', '#history', '#update'].forEach((sel) => replacePart(sel, doc));
     // the block's classes (status-N, closed...), the status and private badges and the tab title follow too
     const fresh = doc.querySelector('div.issue.details');
@@ -399,9 +494,6 @@
     const token = doc.querySelector('meta[name="csrf-token"]');
     const mine = $1('meta[name="csrf-token"]');
     if (token && mine) mine.setAttribute('content', token.getAttribute('content'));
-    baseline = new Map();
-    const b = $1('#ie-bar');
-    if (b) b.remove();
     start();
   }
 
@@ -419,18 +511,18 @@
   function setBusy(on) {
     busy = on;
     document.body.classList.toggle('ie-busy', on);
-    const notes = $1('#ie_notes');
-    if (notes) notes.readOnly = on;
-    $all('#ie-bar button').forEach((btn) => { btn.disabled = on; });
+    $all('.ie-head button, form#issue-form.ie-new input[type=submit]').forEach((btn) => { btn.disabled = on; });
+    const save = $1('.ie-head .ie-save');
+    if (save) save.classList.toggle('ie-working', on);
     const indicator = $1('#ajax-indicator');
     if (indicator) indicator.style.display = on ? '' : 'none';
+    if (!on) refreshMarks();
   }
 
   async function save() {
-    if (busy) return;
+    if (busy || !editing) return;
     setBusy(true);
     try {
-      closeEditor(false);
       await formIdle();
       const f = form();
       const notes = $1('#issue_notes', f);
@@ -452,13 +544,26 @@
         showErrors(msg);
         return;
       }
+      setBusy(false);
       render(doc);
+      flashSaved();
     } catch (err) {
       showErrors('<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
       if (window.console) console.warn('inline edit: save failed', err);
     } finally {
-      setBusy(false);
+      if (busy) setBusy(false);
     }
+  }
+
+  function flashSaved() {
+    const btn = $1('.ie-start');
+    if (!btn) return;
+    btn.classList.add('ie-saved');
+    $1('span', btn).textContent = text('saved');
+    setTimeout(() => {
+      btn.classList.remove('ie-saved');
+      $1('span', btn).textContent = text('edit');
+    }, 2500);
   }
 
   async function discard() {
@@ -467,12 +572,14 @@
     try {
       const res = await fetch(window.location.pathname + window.location.search, { credentials: 'same-origin' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      render(new DOMParser().parseFromString(await res.text(), 'text/html'));
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      setBusy(false);
+      render(doc);
     } catch (err) {
       showErrors('<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
       if (window.console) console.warn('inline edit: discard failed', err);
     } finally {
-      setBusy(false);
+      if (busy) setBusy(false);
     }
   }
 
@@ -482,7 +589,7 @@
     return div.innerHTML;
   }
 
-  /* ---------- wiring ---------- */
+  /* ---------- wiring (ticket page) ---------- */
 
   // Redmine redraws #all_attributes after a status change: fields may appear, turn read-only or required.
   function watchForm() {
@@ -490,24 +597,15 @@
     const attrs = $1('#all_attributes');
     if (!attrs) return;
     observer = new MutationObserver(() => {
-      const reopen = open && open.key;
-      if (open) { open.popover.remove(); open = null; } // its controls were just replaced
-      decorate();
-      $all('.ie-editable').forEach(cleanStale);
+      if (!editing) return;
+      redrawn = true;
+      const active = document.activeElement && document.activeElement.closest('[data-ie-key]');
+      const key = active && active.dataset.ieKey;
+      mountAll();
       refreshMarks();
-      const target = reopen && targets().find((t) => t.key === reopen);
-      if (target && editable(reopen)) openEditor(target);
+      if (key && document.activeElement === document.body) focusField(key);
     });
     observer.observe(attrs, { childList: true });
-  }
-
-  // A field that turned read-only loses its pencil (its value can no longer change).
-  function cleanStale(row) {
-    const key = row.dataset.ieKey;
-    if (key && !editable(key)) {
-      row.classList.remove('ie-editable');
-      $all('.ie-edit', row).forEach((n) => n.remove());
-    }
   }
 
   function start() {
@@ -516,32 +614,101 @@
     watchForm();
   }
 
-  document.addEventListener('click', (e) => {
-    const t = e.target;
-    if (t.closest('#ie-bar .ie-save')) { e.preventDefault(); save(); return; }
-    if (t.closest('#ie-bar .ie-discard')) { e.preventDefault(); discard(); return; }
-    if (t.closest('#ie-bar .ie-reload')) { e.preventDefault(); window.location.reload(); return; }
-    if (open && t.closest('.ie-popover .ie-done')) { e.preventDefault(); closeEditor(false); return; }
-    if (open && t.closest('.ie-popover .ie-cancel')) { e.preventDefault(); closeEditor(true); return; }
-    if (t.closest('.ie-popover')) return;
-    const row = t.closest('.ie-editable');
-    const onPencil = t.closest('.ie-edit');
-    if (busy && (row || t.closest('.ie-popover'))) { e.preventDefault(); return; }
-    if (row && (onPencil || (!t.closest('a, button, input, select, textarea') && t.closest('.value, h3')))) {
+  function startTicketPage() {
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.closest('.ie-head .ie-save')) { e.preventDefault(); save(); return; }
+      if (t.closest('.ie-head .ie-cancel')) { e.preventDefault(); cancel(false); return; }
+      if (t.closest('.ie-errors .ie-reload')) { e.preventDefault(); window.location.reload(); return; }
+      if (t.closest('.ie-start')) { e.preventDefault(); enterEdit(null); return; }
+      if (editing || busy) return;
+      const row = t.closest('.ie-editable');
+      if (!row || !details() || !details().contains(row)) return;
+      if (t.closest('a, button, input, select, textarea, label, .contextual, .reaction')) return;
+      if (!t.closest('.value, h3, .wiki')) return;
+      if (window.getSelection && String(window.getSelection()).length > 0) return; // selecting text, not editing
       e.preventDefault();
-      const target = targets().find((x) => x.row === row);
-      if (target && editable(target.key)) { openEditor(target); return; }
+      enterEdit(row.dataset.ieKey);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!editing) return;
+      if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(true); }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
+    });
+
+    document.addEventListener('scroll', () => { if (editing) pin(); }, { capture: true, passive: true });
+    window.addEventListener('resize', () => { if (editing) pin(); });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (editing && (pendingKeys().length || noteText().trim())) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    start();
+  }
+
+  /* ---------- the new-ticket page ---------- */
+
+  const FLASH = 'inline_edit.flash';
+
+  function startNewPage() {
+    const f = form();
+    if (!f) return;
+    f.classList.add('ie-new');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      setBusy(true);
+      try {
+        await formIdle();
+        const data = new FormData(f);
+        if (e.submitter && e.submitter.name) data.append(e.submitter.name, e.submitter.value);
+        const res = await fetch(f.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' });
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        if (res.ok && res.redirected) {
+          // Created. Fetching the new page used up its "created" message, so carry it over.
+          const notice = doc.querySelector('#flash_notice');
+          if (notice) sessionStorage.setItem(FLASH, notice.innerHTML);
+          window.location.assign(res.url);
+          return;
+        }
+        const error = doc.querySelector('#errorExplanation');
+        showFormErrors(f, error ? error.innerHTML : '<p>' + escapeHtml(text('not_saved').replace('%{status}', res.status)) + '</p>');
+        setBusy(false);
+      } catch (err) {
+        showFormErrors(f, '<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
+        if (window.console) console.warn('inline edit: create failed', err);
+        setBusy(false);
+      }
+    });
+  }
+
+  function showFormErrors(f, html) {
+    let box = $1('#errorExplanation');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'errorExplanation';
+      f.insertBefore(box, f.firstChild);
     }
-    if (open) closeEditor(false);
-  });
+    box.innerHTML = html;
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && open) closeEditor(true);
-  });
+  function showCarriedFlash() {
+    const html = sessionStorage.getItem(FLASH);
+    if (!html) return;
+    sessionStorage.removeItem(FLASH);
+    const content = $1('#content');
+    if (!content || $1('#flash_notice')) return;
+    const div = document.createElement('div');
+    div.className = 'flash notice';
+    div.id = 'flash_notice';
+    div.innerHTML = html;
+    content.insertBefore(div, content.firstChild);
+  }
 
-  window.addEventListener('beforeunload', (e) => {
-    if (pendingKeys().length || noteText().trim()) { e.preventDefault(); e.returnValue = ''; }
-  });
-
-  start();
+  showCarriedFlash();
+  if (cfg.mode === 'new') startNewPage();
+  else startTicketPage();
 })();

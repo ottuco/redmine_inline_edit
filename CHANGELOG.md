@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Jira-style edit mode replaces the per-field popovers: an Edit button (or a click on any field) turns the ticket's details into an edit panel, with Save changes and Cancel pinned on top and errors shown there.
+- Subject and description are edited in place; the description has the text toolbar with Edit and Preview tabs, and a ticket without a description gets a box to write one.
+- Changed fields are marked and show their old value.
+- Esc cancels, Ctrl/Cmd+Enter saves.
+- The new-ticket page sends the form without a page reload and shows refusals on top of the form.
+
 ## 1.0.0
 
 First release: edit status, priority, assignee, category, version, dates, done ratio, estimated time, custom fields, subject and description on the ticket page, then save them all, with an optional note, in one request without a page reload. Uses Redmine's own edit form, so workflows, required and read-only fields, validations and conflict checks apply as on the Edit form. Redmine 6.1 and 7.0.

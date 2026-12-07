@@ -2,38 +2,41 @@
 
 [![CI](https://github.com/ottuco/redmine_inline_edit/actions/workflows/ci.yml/badge.svg)](https://github.com/ottuco/redmine_inline_edit/actions/workflows/ci.yml)
 
-A Redmine plugin that lets you change several fields of a ticket right on the ticket page, add a note, and save it all in one go, without opening the Edit form and without a page reload. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
+A Redmine plugin that lets you edit a ticket right on its page, Jira style: press **Edit** (or click any field) and the ticket's details turn into an edit panel, with **Save changes** and **Cancel** on top. Every field, the subject and the description are edited in place and saved, with an optional note, in one go, without a page reload. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
 
 ## What it does
 
-- Each field in the ticket's attribute block gets a pencil: status, priority, assignee, category, target version, start and due dates, % done, estimated time and the custom fields of the block, plus the subject and the description. Click the value or the pencil to change it.
-- Changed fields show their new value (`→ Feedback`) and a bar under the block lists how many are unsaved, with a note box, **Save** and **Discard**. Nothing is sent until you press Save.
+- **Edit button and click-to-edit.** An Edit button sits at the top right of the ticket's details; clicking any field's value also opens the panel, with that field focused.
+- **Everything in place.** Status, priority, assignee, category, target version, start and due dates, % done, estimated time, the custom fields of the block, the subject and the description (Markdown or Textile toolbar with Edit and Preview tabs) become controls where they are shown. A ticket without a description gets a box to write one.
+- **The buttons stay on top.** The panel's head (change count, Cancel, Save changes, and any error) stays pinned at the top of the window while you scroll.
+- **You see what will change.** A changed field gets an amber mark and a "was ..." line with its old value.
 - **Save sends everything in one request.** A status change, a new assignee and a note land together, as one history entry. That matters when a rule needs them together, for example a workflow that requires a field for a status, or a plugin that refuses a status without a new assignee or a note.
-- **A refused save changes nothing.** The error shows in the bar and your changes stay, so you fix the one thing and save again. If someone else changed the ticket meanwhile, nothing is overwritten.
-- Leaving the page with unsaved changes asks first. Escape or Cancel undoes the field you are editing; Discard drops all of them.
+- **A refused save changes nothing.** The error shows in the panel's head and your changes stay, so you fix the one thing and save again. If someone else changed the ticket meanwhile, nothing is overwritten.
+- Esc cancels (asking first when something changed), Ctrl+Enter (Cmd+Enter on a Mac) saves, and leaving the page with unsaved changes asks first.
+- **New tickets without a reload.** On the new-ticket page, Create sends the form in the background: a refused ticket shows its errors on top of the form as you left it; an accepted one opens as usual.
 
-How: the ticket page already contains Redmine's own edit form, hidden. The plugin fills that form and submits it, so the server receives exactly what the Edit form would send. Workflows, required and read-only fields per status, allowed values, permissions, validations, other plugins' checks and the conflict check all apply unchanged. Changing the status redraws the form for the new status the way the Edit form does, so a field that becomes read-only loses its pencil.
+How: the ticket page already contains Redmine's own edit form, hidden. The plugin fills that form and submits it, so the server receives exactly what the Edit form would send. Workflows, required and read-only fields per status, allowed values, permissions, validations, other plugins' checks and the conflict check all apply unchanged. Changing the status redraws the form for the new status the way the Edit form does, so a field that becomes read-only turns back into plain text.
 
-The editor appears only on the ticket page and only for people who may edit the ticket's fields. It adds no tables, routes or core patches: one view hook, one script, one stylesheet.
+The editor appears only on the ticket page and only for people who may edit the ticket's fields (and, for new tickets, on the new-ticket page). It adds no tables, routes or core patches: one view hook, one script, one stylesheet.
 
 Known gaps:
 
-- The description can be edited inline only when the ticket has one (an empty description has no block on the page); use the Edit form to add the first one.
-- Custom fields shown full width under the attribute block (long text, or any field set to full width) have no pencil yet; use the Edit form for them.
+- Custom fields shown full width under the attribute block (long text, or any field set to full width) are not in the panel yet; use the Edit form for them.
 - Fields that are not in the attribute block (tracker, project, parent task, private flag, watchers), files and time logging stay with the Edit form.
+- A note saved from the panel is always public (no private-notes check box).
 
 ## Install
 
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.0.0 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.1.0 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.0.0".
+3. Check Administration > Plugins lists "Inline edit 1.1.0".
 
-Other inline editors (for example redmine_issue_dynamic_edit) add their own pencils to the same block; use one of them, not both.
+Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 
 ## Set up
 

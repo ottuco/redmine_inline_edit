@@ -16,7 +16,7 @@ export async function createTicket(page: Page, opts: { subject: string; descript
   if (opts.description) await page.locator('#issue_description').fill(opts.description);
   await page.locator('input[name="commit"]').click();
   await page.waitForURL(/\/issues\/\d+$/);
-  await expect(page.locator('#ie-bar')).toHaveCount(0);
+  await expect(page.locator('.ie-head')).toHaveCount(0);
   return Number(new URL(page.url()).pathname.split('/').pop());
 }
 
@@ -30,37 +30,54 @@ export const row = (page: Page, cls: string) => page.locator(`div.issue.details 
 export const rowByLabel = (page: Page, label: string) =>
   page.locator('div.issue.details .attribute', { has: page.locator('.label', { hasText: label }) });
 
-// The value a row shows, without the editor's pencil, mark and popover.
+// The edit panel's head: title, change count, Cancel, Save and the errors of a refused save.
+export const head = (page: Page) => page.locator('.ie-head');
+export const errors = (page: Page) => head(page).locator('.ie-errors #errorExplanation');
+export const note = (page: Page) => page.locator('#ie_notes');
+
+// The value a row shows in view mode.
 export async function shown(page: Page, cls: string): Promise<string> {
   return row(page, cls).locator('.value').evaluate((el) => {
     const copy = el.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll('.ie-edit, .ie-pending, .ie-popover').forEach((n) => n.remove());
+    copy.querySelectorAll('.ie-control, .ie-was').forEach((n) => n.remove());
     return (copy.textContent || '').trim();
   });
 }
 export const expectShown = (page: Page, cls: string, value: string) => expect.poll(() => shown(page, cls)).toBe(value);
 
-// Picks an option in a row's inline editor (a single select saves into the form and closes).
+export async function expectViewMode(page: Page): Promise<void> {
+  await expect(head(page)).toHaveCount(0);
+}
+
+// Waits for Redmine's form refresh (after a status change) to land: the panel's controls are rebuilt then.
+export async function formIdle(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const jq = (window as unknown as { jQuery?: { active: number } }).jQuery;
+    return !jq || jq.active === 0;
+  });
+}
+
+// Opens the edit panel with the Edit button (no-op when it is open).
+export async function enterEdit(page: Page): Promise<void> {
+  if ((await head(page).count()) === 0) await page.locator('div.issue.details .ie-start').click();
+  await expect(head(page)).toBeVisible();
+}
+
+// Picks an option in a row's select.
 export async function pick(page: Page, cls: string, label: string): Promise<void> {
-  const r = row(page, cls);
-  await r.locator('.ie-edit').click();
-  await r.locator('.ie-popover select').selectOption({ label });
-  await expect(r.locator('.ie-popover')).toHaveCount(0);
-  await expect(r.locator('.ie-pending')).toHaveText(`→ ${label}`);
+  await enterEdit(page);
+  await row(page, cls).locator('.ie-control select').selectOption({ label });
+  await formIdle(page);
 }
 
-// Types into a row's inline editor and closes it with Done.
+// Types into a row's input.
 export async function type(page: Page, cls: string, value: string): Promise<void> {
-  const r = row(page, cls);
-  await r.locator('.ie-edit').click();
-  await r.locator('.ie-popover input:not([type=hidden])').first().fill(value);
-  await r.locator('.ie-popover .ie-done').click();
+  await enterEdit(page);
+  await row(page, cls).locator('.ie-control input:not([type=hidden])').first().fill(value);
 }
-
-export const bar = (page: Page) => page.locator('#ie-bar');
 
 export async function save(page: Page): Promise<void> {
-  await bar(page).getByRole('button', { name: 'Save' }).click();
+  await head(page).getByRole('button', { name: 'Save changes' }).click();
 }
 
 // Counts the saves the page sends (POST to the ticket URL), not Redmine's form refreshes (edit.js).
