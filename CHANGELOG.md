@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Tags: a Tags row (class `tags`, form field `issue[tag_list]`, as RedmineUP Tags adds) is edited in the panel.
+- A field that another plugin turned into a select2 widget (search, "type a new tag") gets the same widget in the panel.
+- Multi-value lists keep the chosen values, not option positions: reordered options and new values (a new tag) save right.
+
 ## 1.1.2
 
 - Focused fields get a thin, crisp blue edge instead of a dark ring; controls have square-ish 3px corners.

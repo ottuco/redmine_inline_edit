@@ -25,7 +25,8 @@
   const CORE = {
     status: 'status_id', priority: 'priority_id', 'assigned-to': 'assigned_to_id', category: 'category_id',
     'fixed-version': 'fixed_version_id', 'start-date': 'start_date', 'due-date': 'due_date',
-    progress: 'done_ratio', 'estimated-hours': 'estimated_hours'
+    progress: 'done_ratio', 'estimated-hours': 'estimated_hours',
+    tags: 'tag_list' // a tag plugin's field (RedmineUP Tags), a select2 multi-select
   };
 
   const $1 = (sel, root) => (root || document).querySelector(sel);
@@ -54,7 +55,7 @@
   function namesFor(key) {
     const m = key.match(/^cf_(\d+)$/);
     if (m) return [`issue[custom_field_values][${m[1]}]`, `issue[custom_field_values][${m[1]}][]`];
-    return [`issue[${key}]`];
+    return [`issue[${key}]`, `issue[${key}][]`];
   }
 
   // The enabled controls of one field in the edit form; none when the field is read-only there.
@@ -69,16 +70,25 @@
     return !excluded.has(key) && controlsFor(key).some((el) => el.type !== 'hidden');
   }
 
+  // A multi-select's state is its chosen values, not option positions: other plugins may reorder its options,
+  // and a tag field gets new options as tags are typed in.
   function stateOf(el) {
     if (el.type === 'checkbox' || el.type === 'radio') return el.checked;
-    if (el.multiple) return Array.from(el.options).map((o) => o.selected);
+    if (el.multiple) return Array.from(el.selectedOptions).map((o) => o.value);
     return el.value;
   }
 
-  function setState(el, state) {
+  // labels: value -> text, for chosen values the list does not have yet (a new tag)
+  function setState(el, state, labels) {
     if (el.type === 'checkbox' || el.type === 'radio') el.checked = state;
-    else if (el.multiple) Array.from(el.options).forEach((o, i) => { o.selected = !!state[i]; });
-    else el.value = state;
+    else if (el.multiple) {
+      const chosen = new Set(state);
+      Array.from(el.options).forEach((o) => { o.selected = chosen.has(o.value); });
+      state.forEach((v) => {
+        if (Array.from(el.options).some((o) => o.value === v)) return;
+        el.add(new Option((labels && labels.get(v)) || v, v, true, true));
+      });
+    } else el.value = state;
   }
 
   // Copies one control's state to another. A single select picks the option with the same value and text,
@@ -91,6 +101,10 @@
       const match = chosen && (options.find((o) => o.value === chosen.value && o.text === chosen.text) ||
                                options.find((o) => o.value === chosen.value));
       if (match) { match.selected = true; return; }
+    }
+    if (from.multiple) {
+      setState(to, stateOf(from), new Map(Array.from(from.selectedOptions).map((o) => [o.value, o.text])));
+      return;
     }
     setState(to, stateOf(from));
   }
@@ -117,6 +131,23 @@
       }
     });
     return parts.filter(Boolean).join(', ') || text('none');
+  }
+
+  // The settings of a select2 widget another plugin put on a form field (a tag field's search and "type a new tag"),
+  // so the panel's copy gets the same widget. Only these plain settings are taken: select2 keeps the objects it
+  // built from them next to them.
+  const SELECT2_KEYS = ['ajax', 'tags', 'tokenSeparators', 'createTag', 'insertTag', 'placeholder', 'allowClear',
+    'minimumInputLength', 'maximumSelectionLength', 'templateResult', 'templateSelection', 'closeOnSelect'];
+
+  function select2Of(el) {
+    const jq = window.jQuery;
+    if (!jq || !jq.fn || !jq.fn.select2 || el.tagName !== 'SELECT') return null;
+    const instance = jq(el).data('select2');
+    const all = instance && instance.options && instance.options.options;
+    if (!all) return null;
+    const opts = {};
+    SELECT2_KEYS.forEach((k) => { if (all[k] !== undefined) opts[k] = all[k]; });
+    return opts;
   }
 
   /* ---------- the editable places on the page ---------- */
@@ -207,6 +238,8 @@
       reals = visible;
       copies = visible.map((el) => {
         const c = el.cloneNode(true);
+        // select2 marks the field and its options; the copy gets a widget of its own
+        [c, ...$all('[data-select2-id]', c)].forEach((n) => n.removeAttribute('data-select2-id'));
         wrap.appendChild(c);
         return c;
       });
@@ -219,7 +252,7 @@
     });
     $all('label[for]', wrap).forEach((l) => l.setAttribute('for', 'ie_' + l.getAttribute('for')));
     if (key === 'subject') copies[0].classList.add('ie-subject-input');
-    return { node: wrap, copies: copies, reals: reals };
+    return { node: wrap, copies: copies, reals: reals, select2: reals.map(select2Of) };
   }
 
   function toolbar(textarea) {
@@ -262,17 +295,31 @@
       ed.copies.forEach((c, i) => copyControl(c, ed.reals[i]));
       refreshMarks();
     };
-    ed.copies.forEach((c) => {
+    const changed = () => {
+      sync();
+      fireRefresh(ed.reals); // once per change: a select fires both input and change
+    };
+    ed.copies.forEach((c, i) => {
       c.addEventListener('input', sync);
-      c.addEventListener('change', () => {
-        sync();
-        fireRefresh(ed.reals); // once per change: a select fires both input and change
-      });
+      c.addEventListener('change', changed);
+      const opts = ed.select2 && ed.select2[i];
+      if (opts) {
+        // the copy is in the page now, as select2 needs; it reports changes through jQuery events only
+        const jq = window.jQuery;
+        jq(c).select2(Object.assign({}, opts, { width: '100%' })); // its list opens on <body>, never clipped
+        jq(c).on('change', changed);
+        t.row.classList.add('ie-select2');
+      }
     });
-    t.row._ie = { reals: ed.reals, copies: ed.copies };
+    t.row._ie = { reals: ed.reals, copies: ed.copies, widgets: (ed.select2 || []).map(Boolean) };
   }
 
   function unmount(t) {
+    const jq = window.jQuery;
+    if (jq && jq.fn && jq.fn.select2) {
+      $all('.ie-control select', t.row).forEach((el) => { if (jq(el).data('select2')) jq(el).select2('destroy'); });
+    }
+    t.row.classList.remove('ie-select2');
     $all('.ie-control, .ie-was', t.row).forEach((n) => n.remove()); // a toolbar sits inside its .ie-control
     t.row.classList.remove('ie-mounted', 'ie-changed');
     delete t.row._ie;
@@ -282,7 +329,9 @@
   function mountAll() {
     targets().forEach((t) => {
       const current = t.row._ie;
-      const fresh = current && current.reals.every((el) => el.isConnected && !el.disabled);
+      // a field that got its select2 widget after the copy was made is copied again, to get the widget too
+      const fresh = current && current.reals.every((el, i) =>
+        el.isConnected && !el.disabled && !!select2Of(el) === !!(current.widgets && current.widgets[i]));
       if (editable(t.key)) {
         if (!fresh) mount(t);
         if (!baseline.has(t.key)) { baseline.set(t.key, serialize(t.key)); was.set(t.key, display(t.key)); }
@@ -391,7 +440,8 @@
   function focusField(key) {
     const t = key && targets().find((x) => x.key === key);
     const copies = (t && t.row._ie && t.row._ie.copies) || [];
-    const first = copies.find((c) => c.type !== 'hidden') ||
+    const search = t && $1('.ie-control .select2-search__field', t.row); // a select2 widget takes typing here
+    const first = search || copies.find((c) => c.type !== 'hidden') ||
       $1('.attribute.ie-mounted .ie-control input, .attribute.ie-mounted .ie-control select', details());
     if (first) first.focus({ preventScroll: true });
   }
@@ -609,6 +659,13 @@
       mountAll();
       refreshMarks();
       if (key && document.activeElement === document.body) focusField(key);
+      // scripts in the redrawn form set up their widgets (select2) on document ready, which jQuery runs a tick
+      // later: look again then
+      setTimeout(() => {
+        if (!editing) return;
+        mountAll();
+        refreshMarks();
+      }, 0);
     });
     observer.observe(attrs, { childList: true });
   }

@@ -10,6 +10,7 @@ A Redmine plugin that lets you edit a ticket right on its page, Jira style: pres
 
 - **Quick edit button and click-to-edit.** A Quick edit button sits at the top right of the ticket's details (on a phone, above them); clicking any field's value also opens the panel, with that field focused.
 - **Everything in place.** Status, priority, assignee, category, target version, start and due dates, % done, estimated time, the custom fields of the block, the subject and the description (Markdown or Textile toolbar with Edit and Preview tabs) become controls where they are shown. A ticket without a description gets a box to write one.
+- **Tags too.** With a tag plugin that adds a Tags row and a select2 tag field to the ticket (RedmineUP Tags, with its row given the `tags` class), the tags are edited in the panel with the same search and "type a new tag" box as on the Edit form. Any other field that a plugin turned into a select2 widget keeps that widget in the panel.
 - **The buttons stay in reach.** The panel's head (change count, Cancel, Save changes, and any error) stays pinned at the top of the window while you scroll; on a phone it is a bar at the bottom of the screen.
 - **You see what will change.** A changed field gets an amber mark and a "was ..." line with its old value.
 - **Save sends everything in one request.** A status change, a new assignee and a note land together, as one history entry. That matters when a rule needs them together, for example a workflow that requires a field for a status, or a plugin that refuses a status without a new assignee or a note.
@@ -32,11 +33,11 @@ Known gaps:
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.1.2 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.2.0 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.1.2".
+3. Check Administration > Plugins lists "Inline edit 1.2.0".
 
 Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 
@@ -46,7 +47,7 @@ Administration > Plugins > Inline edit > Configure:
 
 | Setting | Meaning |
 |---|---|
-| Fields not edited inline | Comma-separated field names to leave alone: `status_id`, `priority_id`, `assigned_to_id`, `category_id`, `fixed_version_id`, `start_date`, `due_date`, `done_ratio`, `estimated_hours`, `subject`, `description`, `cf_<id>` |
+| Fields not edited inline | Comma-separated field names to leave alone: `status_id`, `priority_id`, `assigned_to_id`, `category_id`, `fixed_version_id`, `start_date`, `due_date`, `done_ratio`, `estimated_hours`, `tag_list`, `subject`, `description`, `cf_<id>` |
 
 ## Upgrade
 
