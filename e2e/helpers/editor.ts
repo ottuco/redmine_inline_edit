@@ -96,3 +96,10 @@ export async function markNoReload(page: Page): Promise<() => Promise<void>> {
     expect(await page.evaluate(() => (window as unknown as { __noReload?: number }).__noReload)).toBe(1);
   };
 }
+
+// The quick status buttons (main next steps) and the Move to... menu next to Quick edit.
+export const quick = (page: Page) => page.locator('div.issue.details .ie-quick');
+export const stepButton = (page: Page, label: string) => quick(page).locator('.ie-step', { hasText: label });
+export async function moveTo(page: Page, label: string): Promise<void> {
+  await quick(page).locator('.ie-move').selectOption({ label });
+}

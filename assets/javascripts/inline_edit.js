@@ -154,13 +154,99 @@
     });
     const attrs = $1('.attributes', d);
     if (list.length && attrs && !$1('.ie-start', d)) {
+      const bar = document.createElement('div');
+      bar.className = 'ie-bar';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ie-start';
       btn.innerHTML = BOLT + '<span></span>';
       $1('span', btn).textContent = text('edit');
-      attrs.insertBefore(btn, attrs.firstChild);
+      const steps = quickSteps();
+      if (steps) bar.appendChild(steps);
+      bar.appendChild(btn);
+      attrs.insertBefore(bar, attrs.firstChild);
     }
+  }
+
+  /* ---------- view mode: quick status steps ---------- */
+
+  // The ticket's saved status, from the details block's class (status-N): the form's select may hold a pick.
+  function savedStatus() {
+    const m = (details().className.match(/(?:^|\s)status-(\d+)(?:\s|$)/) || [])[1];
+    return m || '';
+  }
+
+  // The configured next steps of the saved status as buttons, and every other status this person may set
+  // (the options of the edit form's status select, which follow Redmine's workflow) in a Move to... menu.
+  function quickSteps() {
+    if (!editable('status_id')) return null;
+    const select = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
+    const current = savedStatus();
+    if (!select || !current) return null;
+    const options = Array.from(select.options).filter((o) => o.value && o.value !== current);
+    const wanted = ((cfg.quickSteps || {})[current] || []).map(String);
+    const steps = wanted.map((id) => options.find((o) => o.value === id)).filter(Boolean);
+    const others = options.filter((o) => !steps.includes(o));
+    if (!steps.length && !others.length) return null;
+
+    const box = document.createElement('div');
+    box.className = 'ie-quick';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', text('move_to_label'));
+    steps.forEach((o) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ie-step';
+      btn.dataset.status = o.value;
+      btn.textContent = '\u2192 ' + o.text.trim();
+      box.appendChild(btn);
+    });
+    if (others.length) {
+      const menu = document.createElement('select');
+      menu.className = 'ie-move';
+      menu.setAttribute('aria-label', text('move_to_label'));
+      menu.appendChild(new Option(text('move_to'), ''));
+      others.forEach((o) => menu.appendChild(new Option(o.text.trim(), o.value)));
+      box.appendChild(menu);
+    }
+    return box;
+  }
+
+  // One click: sets the status in the edit form, lets Redmine redraw the form for it, and sends the form the
+  // way Save does. A refused move changes nothing and opens the panel on it.
+  async function quickMove(statusId) {
+    if (busy || editing || !statusId) return;
+    const select = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
+    if (!select) return;
+    const from = savedStatus();
+    setBusy(true);
+    try {
+      select.value = statusId;
+      fireRefresh([select]);
+      await formIdle();
+      const notes = $1('#issue_notes', form());
+      if (notes) notes.value = '';
+      const result = await post();
+      setBusy(false);
+      if (result.ok) {
+        render(result.doc);
+        flashSaved();
+      } else {
+        await openRefused(from, statusId, result.msg);
+      }
+    } catch (err) {
+      if (busy) setBusy(false);
+      await openRefused(from, statusId, '<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
+      if (window.console) console.warn('inline edit: quick move failed', err);
+    } finally {
+      if (busy) setBusy(false);
+    }
+  }
+
+  // Interim: opens the panel with the reason. Task 3 picks the target status in it.
+  async function openRefused(fromId, toId, msg) {
+    enterEdit('status_id');
+    showErrors(msg);
   }
 
   /* ---------- edit mode ---------- */
@@ -516,7 +602,8 @@
   function setBusy(on) {
     busy = on;
     document.body.classList.toggle('ie-busy', on);
-    $all('.ie-head button, form#issue-form.ie-new input[type=submit]').forEach((btn) => { btn.disabled = on; });
+    $all('.ie-head button, .ie-quick button, .ie-quick select, form#issue-form.ie-new input[type=submit]')
+      .forEach((btn) => { btn.disabled = on; });
     const save = $1('.ie-head .ie-save');
     if (save) save.classList.toggle('ie-working', on);
     const indicator = $1('#ajax-indicator');
@@ -524,33 +611,40 @@
     if (!on) refreshMarks();
   }
 
+  // Sends the edit form as it stands. -> {ok, doc: the rendered ticket page, msg: why nothing was saved (HTML)}
+  async function post() {
+    const f = form();
+    const data = new FormData(f);
+    data.delete('back_url'); // stay on the ticket
+    const res = await fetch(f.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' });
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const error = doc.querySelector('#errorExplanation');
+    const conflict = doc.querySelector('#content .conflict');
+    if (res.ok && !error && !conflict && doc.querySelector('div.issue.details')) return { ok: true, doc: doc, msg: '' };
+    let msg = error ? error.innerHTML : '';
+    if (conflict) {
+      msg += '<p>' + escapeHtml(text('conflict')) + ' <a href="" class="ie-reload">' + escapeHtml(text('reload')) + '</a></p>';
+    }
+    if (!msg) msg = '<p>' + escapeHtml(text('not_saved').replace('%{status}', res.status)) + '</p>';
+    return { ok: false, doc: null, msg: msg };
+  }
+
   async function save() {
     if (busy || !editing) return;
     setBusy(true);
     try {
       await formIdle();
-      const f = form();
-      const notes = $1('#issue_notes', f);
+      const notes = $1('#issue_notes', form());
       if (notes) notes.value = noteText();
-      const data = new FormData(f);
-      data.delete('back_url'); // stay on the ticket
-      const res = await fetch(f.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' });
-      const html = await res.text();
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const error = doc.querySelector('#errorExplanation');
-      const conflict = doc.querySelector('#content .conflict');
-      if (!res.ok || error || conflict || !doc.querySelector('div.issue.details')) {
+      const result = await post();
+      if (!result.ok) {
         // Nothing was saved: keep the edits and the note for another try.
-        let msg = error ? error.innerHTML : '';
-        if (conflict) {
-          msg += '<p>' + escapeHtml(text('conflict')) + ' <a href="" class="ie-reload">' + escapeHtml(text('reload')) + '</a></p>';
-        }
-        if (!msg) msg = '<p>' + escapeHtml(text('not_saved').replace('%{status}', res.status)) + '</p>';
-        showErrors(msg);
+        showErrors(result.msg);
         return;
       }
       setBusy(false);
-      render(doc);
+      render(result.doc);
       flashSaved();
     } catch (err) {
       showErrors('<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
@@ -626,6 +720,8 @@
       if (t.closest('.ie-head .ie-cancel')) { e.preventDefault(); cancel(false); return; }
       if (t.closest('.ie-errors .ie-reload')) { e.preventDefault(); window.location.reload(); return; }
       if (t.closest('.ie-start')) { e.preventDefault(); enterEdit(null); return; }
+      const step = t.closest('.ie-quick .ie-step');
+      if (step) { e.preventDefault(); quickMove(step.dataset.status); return; }
       if (editing || busy) return;
       const row = t.closest('.ie-editable');
       if (!row || !details() || !details().contains(row)) return;
@@ -634,6 +730,14 @@
       if (window.getSelection && String(window.getSelection()).length > 0) return; // selecting text, not editing
       e.preventDefault();
       enterEdit(row.dataset.ieKey);
+    });
+
+    document.addEventListener('change', (e) => {
+      const menu = e.target.closest && e.target.closest('.ie-quick .ie-move');
+      if (!menu || !menu.value) return;
+      const id = menu.value;
+      menu.value = '';
+      quickMove(id);
     });
 
     document.addEventListener('keydown', (e) => {
