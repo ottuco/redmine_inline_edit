@@ -1,9 +1,15 @@
 # Changelog
 
-## 1.2.0
+## 1.3.0
 
 - Quick status buttons: the main next step(s) of the ticket's status as one-click buttons next to Quick edit, and a Move to… menu with the other statuses you may set. Steps are a new setting ("Quick status steps", one `From → To` per line, up to two per status); a button shows only when the workflow allows the move. One click saves the status alone, without a reload; a refused move saves nothing and opens Quick edit with the status picked and the reason shown.
 - The settings page lists step names that match no status and lines it does not understand.
+
+## 1.2.0
+
+- Tags: a Tags row (class `tags`, form field `issue[tag_list]`, as RedmineUP Tags adds) is edited in the panel.
+- A field that another plugin turned into a select2 widget (search, "type a new tag") gets the same widget in the panel.
+- Multi-value lists keep the chosen values, not option positions: reordered options and new values (a new tag) save right.
 
 ## 1.1.2
 

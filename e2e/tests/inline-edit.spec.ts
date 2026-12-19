@@ -8,7 +8,7 @@ import { PROJECT } from '../helpers/users';
 
 // Seed (test/e2e_seed.rb): project inline-demo, Sara and Karim edit tickets; Resolved needs an
 // estimated time; the priority of a Closed ticket is read-only; "Platforms" is a multi-value check box field,
-// "Channel" a single-value field shown as radio buttons.
+// "Channel" a single-value field shown as radio buttons, "Components" a multi-value drop-down list.
 
 test('1. status, assignee and note are saved together in one request, without a reload', async ({ as }) => {
   const page = await as('sara');
@@ -110,6 +110,26 @@ test('4b. a radio field saves the last choice', async ({ as }) => {
   await expectViewMode(page);
   await expect(channel.locator('.value')).toContainText('Email');
   await expect(channel.locator('.value')).not.toContainText('Chat');
+});
+
+test('4c. a multi-value list keeps the chosen values, adding and removing', async ({ as }) => {
+  const page = await as('sara');
+  await createTicket(page, { subject: uniqueSubject('Components') });
+  await enterEdit(page);
+
+  const components = rowByLabel(page, 'Components');
+  await components.locator('.ie-control select').selectOption(['API', 'Dashboard']);
+  await expect(components.locator('.ie-was')).toHaveText('was none');
+  await save(page);
+  await expectViewMode(page);
+  expect((await components.locator('.value').innerText()).trim().split(/,\s*/).sort()).toEqual(['API', 'Dashboard']);
+
+  await enterEdit(page);
+  await components.locator('.ie-control select').selectOption(['Checkout', 'Dashboard']);
+  await expect(components.locator('.ie-was')).toHaveText('was API, Dashboard');
+  await save(page);
+  await expectViewMode(page);
+  expect((await components.locator('.value').innerText()).trim().split(/,\s*/).sort()).toEqual(['Checkout', 'Dashboard']);
 });
 
 test('5. subject and description are edited in place', async ({ as }) => {

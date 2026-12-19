@@ -315,6 +315,29 @@ div.issue.details .ie-note textarea:focus {
   box-shadow: 0 0 0 1px var(--ie-focus);
 }
 .ie-control input[type=checkbox], .ie-control input[type=radio] { accent-color: var(--ie-accent); }
+.ie-control .select2-container { max-width: 100%; }
+.ie-control .select2-container .select2-selection--multiple {
+  min-height: 32px;
+  border: 1px solid var(--ie-line);
+  border-radius: 3px;
+  background-color: #fff;
+}
+.ie-control .select2-container--focus .select2-selection--multiple {
+  border-color: var(--ie-focus);
+  box-shadow: 0 0 0 1px var(--ie-focus);
+}
+.ie-editing .ie-changed .ie-control .select2-selection--multiple { border-color: var(--ie-changed); }
+/* select2's own typing box: none of the panel's input look */
+div.issue.details .ie-control input.select2-search__field,
+div.issue.details .ie-control input.select2-search__field:focus {
+  width: auto;
+  max-width: none;
+  height: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 .ie-control .ie-choices { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 7px 0 3px; }
 .ie-control .ie-choices label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; }
 .ie-control .ie-choices br { display: none; }

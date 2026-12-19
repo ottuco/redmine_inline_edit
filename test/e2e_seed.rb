@@ -58,6 +58,12 @@ module InlineEditE2eSeed
     channel.trackers = trackers
     channel.save!
 
+    components = IssueCustomField.find_by(name: 'Components') || IssueCustomField.new(name: 'Components')
+    components.assign_attributes(field_format: 'list', possible_values: %w[API Checkout Dashboard], multiple: true,
+                                 edit_tag_style: '', is_for_all: true, visible: true)
+    components.trackers = trackers
+    components.save!
+
     project = Project.find_by(identifier: 'inline-demo') || Project.new
     project.assign_attributes(name: 'Inline Demo', identifier: 'inline-demo', is_public: false,
                               description: 'Demo project for the inline edit end-to-end tests')
