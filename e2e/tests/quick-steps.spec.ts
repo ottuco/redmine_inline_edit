@@ -152,3 +152,15 @@ test('Q9. no second move starts while a refused one opens the panel', async ({ a
   await page.waitForTimeout(1000);
   expect(saves.count()).toBe(1);
 });
+
+test('Q10. the buttons do not cover the fields', async ({ as }) => {
+  const page = await as('sara');
+  await createTicket(page, { subject: uniqueSubject('Layout') });
+  const bar = await page.locator('div.issue.details .ie-bar').boundingBox();
+  const rows = page.locator('div.issue.details .attributes .attribute');
+  for (let i = 0; i < Math.min(await rows.count(), 4); i += 1) {
+    const r = await rows.nth(i).boundingBox();
+    const overlaps = bar && r && bar.x < r.x + r.width && r.x < bar.x + bar.width && bar.y < r.y + r.height && r.y < bar.y + bar.height;
+    expect(overlaps, `bar overlaps field row ${i}`).toBeFalsy();
+  }
+});

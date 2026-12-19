@@ -162,7 +162,8 @@
       btn.innerHTML = BOLT + '<span></span>';
       $1('span', btn).textContent = text('edit');
       const steps = quickSteps();
-      if (steps) bar.appendChild(steps);
+      // with quick steps the bar is wider than Quick edit alone: it gets a row of its own above the fields
+      if (steps) { bar.appendChild(steps); bar.classList.add('ie-row'); }
       bar.appendChild(btn);
       attrs.insertBefore(bar, attrs.firstChild);
     }

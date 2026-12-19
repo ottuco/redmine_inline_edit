@@ -64,6 +64,7 @@ div.issue.details .attributes { position: relative; }
   align-items: center;
   gap: 6px;
 }
+.ie-bar.ie-row { position: static; justify-content: flex-end; margin: 0 0 10px; }
 .ie-quick { display: flex; align-items: center; gap: 6px; }
 .ie-quick .ie-step,
 .ie-quick .ie-move {
