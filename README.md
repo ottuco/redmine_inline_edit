@@ -16,7 +16,7 @@ A Redmine plugin that lets you edit a ticket right on its page, Jira style: pres
 - **Save sends everything in one request.** A status change, a new assignee and a note land together, as one history entry. That matters when a rule needs them together, for example a workflow that requires a field for a status, or a plugin that refuses a status without a new assignee or a note.
 - **A refused save changes nothing.** The error shows in the panel's head and your changes stay, so you fix the one thing and save again. If someone else changed the ticket meanwhile, nothing is overwritten.
 - Esc cancels (asking first when something changed), Ctrl+Enter (Cmd+Enter on a Mac) saves, and leaving the page with unsaved changes asks first.
-- **Quick status buttons.** Next to Quick edit, one or two buttons move the ticket to its usual next status in one click (for example **→ Resolved** on an Assigned ticket), and a **Move to…** menu lists the other statuses you may set. You choose the steps (see Set up); a button shows only when the workflow lets you make that move. A click saves only the status, without a reload, as one history entry. A refused move (a required field, a note another plugin asks for, someone else's change) saves nothing and opens Quick edit with the new status already picked and the reason on top. With Redmine's own Edit form open, a button sets the status in that form instead, so what you typed there is kept and sent with its Submit.
+- **Quick status buttons.** First in the ticket's top action bar (before Edit, Log time, Watch...), one or two buttons move the ticket to its usual next status in one click (for example **→ Resolved** on an Assigned ticket), and a **Move to…** menu lists the other statuses you may set. You choose the steps (see Set up); a button shows only when the workflow lets you make that move. A click saves only the status, without a reload, as one history entry. A refused move (a required field, a note another plugin asks for, someone else's change) saves nothing and opens Quick edit with the new status already picked and the reason on top. With Redmine's own Edit form open, a button sets the status in that form instead, so what you typed there is kept and sent with its Submit.
 - **New tickets without a reload.** On the new-ticket page, Create sends the form in the background: a refused ticket shows its errors on top of the form as you left it; an accepted one opens as usual.
 
 How: the ticket page already contains Redmine's own edit form, hidden. The plugin fills that form and submits it, so the server receives exactly what the Edit form would send. Workflows, required and read-only fields per status, allowed values, permissions, validations, other plugins' checks and the conflict check all apply unchanged. Changing the status redraws the form for the new status the way the Edit form does, so a field that becomes read-only turns back into plain text.
@@ -34,11 +34,11 @@ Known gaps:
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.3.1 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.3.2 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.3.1".
+3. Check Administration > Plugins lists "Inline edit 1.3.2".
 
 Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 

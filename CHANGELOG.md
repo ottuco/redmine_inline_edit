@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2
+
+- The quick status buttons move to the ticket's top action bar, before Edit, Log time and the rest: a status move is an action on the ticket, and there it covers no field. Quick edit stays at the top right of the fields.
+- After a save, links that another plugin's script adds to the action bars (a Reply link, say) no longer appear twice: the bars are redrawn with the rest of the page before that script runs again.
+- After a save, the Edit form is no longer lost when a script had moved it into the history (newest first).
+
 ## 1.3.1
 
 - Tests only: the quick-step browser tests also pass where other plugins add statuses and status rules (a host app running them with its own seed).

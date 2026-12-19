@@ -98,7 +98,8 @@ export async function markNoReload(page: Page): Promise<() => Promise<void>> {
 }
 
 // The quick status buttons (main next steps) and the Move to... menu next to Quick edit.
-export const quick = (page: Page) => page.locator('div.issue.details .ie-quick');
+// in the ticket's top action bar (Reply, Edit, Log time...)
+export const quick = (page: Page) => page.locator('#content > .contextual').first().locator('.ie-quick');
 export const stepButton = (page: Page, label: string) => quick(page).locator('.ie-step', { hasText: label });
 export async function moveTo(page: Page, label: string): Promise<void> {
   const open = quick(page).locator('.ie-move');

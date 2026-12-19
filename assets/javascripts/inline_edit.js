@@ -192,12 +192,19 @@
       btn.className = 'ie-start';
       btn.innerHTML = BOLT + '<span></span>';
       $1('span', btn).textContent = text('edit');
-      const steps = quickSteps();
-      // with quick steps the bar is wider than Quick edit alone: it gets a row of its own above the fields
-      if (steps) { bar.appendChild(steps); bar.classList.add('ie-row'); }
       bar.appendChild(btn);
       attrs.insertBefore(bar, attrs.firstChild);
     }
+    placeQuickSteps();
+  }
+
+  // The quick status buttons lead the ticket's top action bar (Reply, Edit, Log time...): a status move is an
+  // action on the ticket, and there it never covers a field. Rebuilt for the saved status each time.
+  function placeQuickSteps() {
+    $all('.ie-quick').forEach((n) => n.remove());
+    const top = $1('#content > .contextual');
+    const steps = top && quickSteps();
+    if (steps) top.insertBefore(steps, top.firstChild);
   }
 
   /* ---------- view mode: quick status steps ---------- */
@@ -679,10 +686,19 @@
     editing = false;
     baseline = new Map();
     was = new Map();
+    // A page script may have moved the Edit form into the history (newest first): take it out before the
+    // history is redrawn, or it goes with it; that script runs again with the form's and puts it back.
+    const update = $1('#update');
+    const history = $1('#history');
+    if (update && history && history.contains(update)) history.insertAdjacentElement('afterend', update);
     ['div.issue.details', '#history', '#update'].forEach((sel) => replacePart(sel, doc));
+    // The action bars too: scripts that add to them (a Reply link) run again with the form's and add again.
+    const bars = $all('#content > .contextual');
+    const fresh = Array.from(doc.querySelectorAll('#content > .contextual'));
+    if (bars.length === fresh.length) bars.forEach((bar, i) => { bar.innerHTML = fresh[i].innerHTML; });
     // the block's classes (status-N, closed...), the status and private badges and the tab title follow too
-    const fresh = doc.querySelector('div.issue.details');
-    if (fresh && details()) details().className = fresh.className;
+    const block = doc.querySelector('div.issue.details');
+    if (block && details()) details().className = block.className;
     const h2 = $1('#content > h2');
     if (h2 && doc.querySelector('#content > h2')) {
       $all('#content > span.badge').forEach((n) => n.remove());

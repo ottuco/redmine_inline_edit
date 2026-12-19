@@ -64,8 +64,8 @@ div.issue.details .attributes { position: relative; }
   align-items: center;
   gap: 6px;
 }
-.ie-bar.ie-row { position: static; justify-content: flex-end; margin: 0 0 10px; }
-.ie-quick { display: flex; align-items: center; gap: 6px; }
+/* in the top action bar, before Reply, Edit, Log time... */
+.ie-quick { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; vertical-align: middle; }
 .ie-quick .ie-step,
 .ie-quick .ie-move {
   height: 30px;
@@ -161,6 +161,7 @@ div.issue.details.ie-editing {
   from { border-color: transparent; box-shadow: none; }
 }
 div.issue.details.ie-editing .ie-bar,
+body:has(div.issue.details.ie-editing) .ie-quick,
 div.issue.details.ie-editing #sticky-issue-header,
 div.issue.details.ie-editing > .next-prev-links,
 div.issue.details.ie-editing > .reaction { display: none !important; }
@@ -410,6 +411,7 @@ body.ie-busy form#issue-form.ie-new { cursor: progress; }
     align-items: stretch;
     margin: 0 0 12px;
   }
+  .ie-quick { display: flex; width: 100%; margin: 0 0 8px; }
   .ie-quick .ie-step, .ie-quick .ie-more, .ie-quick .ie-move { flex: 1; height: 38px; }
   .ie-quick .ie-move { width: 100%; }
   .ie-start {
@@ -445,5 +447,5 @@ body.ie-busy form#issue-form.ie-new { cursor: progress; }
   div.issue.details .ie-editable .value, div.issue.details .ie-editable h3 { transition: none; }
 }
 @media print {
-  .ie-bar, .ie-head, .ie-note, .ie-was { display: none !important; }
+  .ie-bar, .ie-quick, .ie-head, .ie-note, .ie-was { display: none !important; }
 }
