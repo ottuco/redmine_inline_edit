@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Tests only: the quick-step browser tests also pass where other plugins add statuses and status rules (a host app running them with its own seed).
+
 ## 1.3.0
 
 - Quick status buttons: the main next step(s) of the ticket's status as one-click buttons next to Quick edit, and a Move to… menu with the other statuses you may set. Steps are a new setting ("Quick status steps", one `From → To` per line, up to two per status); a button shows only when the workflow allows the move. One click saves the status alone, without a reload; a refused move saves nothing and opens Quick edit with the status picked and the reason shown.
