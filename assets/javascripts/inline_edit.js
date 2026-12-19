@@ -243,9 +243,23 @@
     }
   }
 
-  // Interim: opens the panel with the reason. Task 3 picks the target status in it.
+  // After a refused quick move: puts the form back on the saved status (so the panel's "was" is right), opens
+  // the panel, picks the wanted status in it the way a person would, and shows why the move was refused.
   async function openRefused(fromId, toId, msg) {
+    const real = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
+    if (real && fromId && real.value !== fromId) {
+      real.value = fromId;
+      fireRefresh([real]);
+      await formIdle();
+    }
     enterEdit('status_id');
+    const row = $all('[data-ie-key="status_id"]', details()).find((r) => r._ie);
+    const copy = row && row._ie.copies.find((el) => el.tagName === 'SELECT');
+    if (copy) {
+      copy.value = toId;
+      copy.dispatchEvent(new Event('change', { bubbles: true }));
+      await formIdle();
+    }
     showErrors(msg);
   }
 

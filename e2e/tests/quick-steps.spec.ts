@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test';
 import { test } from '../helpers/session';
 import {
-  countSaves, createTicket, enterEdit, expectShown, expectViewMode, head, markNoReload, moveTo, pick, quick, save,
-  stepButton, uniqueSubject,
+  countSaves, createTicket, enterEdit, errors, expectShown, expectViewMode, head, markNoReload, moveTo, openTicket, pick,
+  quick, row, save, stepButton, type, uniqueSubject,
 } from '../helpers/editor';
 
 // Seed (test/e2e_seed.rb): quick steps New -> Assigned, New -> Resolved, Assigned -> Resolved, Feedback -> Closed;
@@ -66,4 +66,45 @@ test('Q5. buttons hide while the panel is open', async ({ as }) => {
   await head(page).getByRole('button', { name: 'Cancel' }).click();
   await expectViewMode(page);
   await expect(quick(page)).toBeVisible();
+});
+
+test('Q4. a refused move opens Quick edit with the status picked and the reason', async ({ as }) => {
+  const page = await as('sara');
+  const id = await createTicket(page, { subject: uniqueSubject('Refused') });
+  const noReload = await markNoReload(page);
+
+  await stepButton(page, 'Resolved').click(); // Resolved needs an estimated time
+  await expect(errors(page)).toContainText('Estimated time cannot be blank');
+  await expect(row(page, 'status')).toHaveClass(/ie-changed/);
+  await expect(row(page, 'status').locator('.ie-control select option:checked')).toHaveText('Resolved');
+  await expect(row(page, 'status').locator('.ie-was')).toHaveText('was New');
+
+  const other = await as('karim');
+  await openTicket(other, id);
+  await expectShown(other, 'status', 'New');
+
+  await type(page, 'estimated-hours', '3');
+  await save(page);
+  await expectViewMode(page);
+  await expectShown(page, 'status', 'Resolved');
+  await expectShown(page, 'estimated-hours', '3:00 h');
+  await noReload();
+});
+
+test('Q6. a move after someone else\'s change overwrites nothing', async ({ as }) => {
+  const page = await as('sara');
+  const id = await createTicket(page, { subject: uniqueSubject('Stale') });
+
+  const other = await as('karim');
+  await openTicket(other, id);
+  await pick(other, 'priority', 'High');
+  await save(other);
+  await expectViewMode(other);
+
+  await stepButton(page, 'Assigned').click();
+  await expect(errors(page)).toContainText('Someone else changed this ticket');
+  const after = await as('karim');
+  await openTicket(after, id);
+  await expectShown(after, 'status', 'New');
+  await expectShown(after, 'priority', 'High');
 });
