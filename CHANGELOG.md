@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Quick status buttons: the main next step(s) of the ticket's status as one-click buttons next to Quick edit, and a Move to… menu with the other statuses you may set. Steps are a new setting ("Quick status steps", one `From → To` per line, up to two per status); a button shows only when the workflow allows the move. One click saves the status alone, without a reload; a refused move saves nothing and opens Quick edit with the status picked and the reason shown.
+- The settings page lists step names that match no status and lines it does not understand.
+
 ## 1.1.2
 
 - Focused fields get a thin, crisp blue edge instead of a dark ring; controls have square-ish 3px corners.
