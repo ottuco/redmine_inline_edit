@@ -33,6 +33,7 @@ test('Q2. no button for a move the workflow forbids', async ({ as }) => {
   const page = await as('sara');
   await createTicket(page, { subject: uniqueSubject('Forbidden') });
   await pick(page, 'status', 'Feedback');
+  await pick(page, 'assigned-to', 'Karim Aziz'); // a status rule may ask for someone else to act on Feedback
   await save(page);
   await expectViewMode(page);
   await expectShown(page, 'status', 'Feedback');
@@ -49,11 +50,15 @@ test('Q3. Move to... lists the other allowed statuses and saves', async ({ as })
   const noReload = await markNoReload(page);
 
   await quick(page).locator('.ie-move').click();
-  await expect(quick(page).locator('.ie-menu button')).toHaveText(['Feedback', 'Closed']);
-  await moveTo(page, 'Feedback');
+  // the seed's other statuses, never the current one or the step targets; more may exist where other plugins seed
+  const items = quick(page).locator('.ie-menu button');
+  await expect(items.filter({ hasText: 'Feedback' })).toHaveCount(1);
+  await expect(items.filter({ hasText: 'Closed' })).toHaveCount(1);
+  expect((await items.allTextContents()).filter((t) => ['New', 'Assigned', 'Resolved'].includes(t.trim()))).toEqual([]);
+  await moveTo(page, 'Closed'); // no status rule asks anything for Closed
 
-  await expectShown(page, 'status', 'Feedback');
-  await expect(history(page).last()).toContainText('Status changed from New to Feedback');
+  await expectShown(page, 'status', 'Closed');
+  await expect(history(page).last()).toContainText('Status changed from New to Closed');
   expect(saves.count()).toBe(1);
   await noReload();
 });

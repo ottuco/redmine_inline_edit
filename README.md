@@ -34,11 +34,11 @@ Known gaps:
 1. Put the plugin in `plugins/inline_edit` in the Redmine directory (the folder name must be `inline_edit`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.3.0 https://github.com/ottuco/redmine_inline_edit.git inline_edit
+       git clone --branch v1.3.1 https://github.com/ottuco/redmine_inline_edit.git inline_edit
 
    or download the release zip from the [Releases](https://github.com/ottuco/redmine_inline_edit/releases) page and unpack it as `plugins/inline_edit`.
 2. Restart Redmine.
-3. Check Administration > Plugins lists "Inline edit 1.3.0".
+3. Check Administration > Plugins lists "Inline edit 1.3.1".
 
 Other inline editors (for example redmine_issue_dynamic_edit) change the same block; remove them before installing this one.
 
