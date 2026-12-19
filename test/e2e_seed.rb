@@ -32,6 +32,13 @@ module InlineEditE2eSeed
 
       WorkflowTransition.find_or_create_by!(role_id: role.id, tracker_id: tracker.id, old_status_id: from.id, new_status_id: to.id)
     end
+    # Quick status steps: the editor may not move a ticket from Feedback to Closed, so that step shows no button.
+    WorkflowTransition.where(role_id: role.id, old_status_id: by_name['Feedback'].id,
+                             new_status_id: by_name['Closed'].id).delete_all
+    Setting.plugin_inline_edit = {
+      'excluded_fields' => '',
+      'quick_steps' => "New \u2192 Assigned\nNew \u2192 Resolved\nAssigned \u2192 Resolved\nFeedback \u2192 Closed"
+    }
     # Workflow field rules, to show that the editor follows them: Resolved needs an estimated time, and
     # the priority of a Closed ticket is read-only.
     trackers.each do |tracker|

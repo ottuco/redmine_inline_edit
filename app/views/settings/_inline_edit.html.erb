@@ -3,3 +3,15 @@
   <%= text_field_tag 'settings[excluded_fields]', @settings['excluded_fields'], size: 60 %>
   <em class="info"><%= l('inline_edit.settings.excluded_fields_info') %></em>
 </p>
+<p>
+  <label for="settings_quick_steps"><%= l('inline_edit.settings.quick_steps') %></label>
+  <%= text_area_tag 'settings[quick_steps]', @settings['quick_steps'], rows: 6, cols: 60 %>
+  <em class="info"><%= l('inline_edit.settings.quick_steps_info') %></em>
+  <% parsed = InlineEdit::QuickSteps.parse(@settings['quick_steps']) %>
+  <% if parsed[:unknown].any? %>
+    <span class="ie-unknown-steps warning"><%= l('inline_edit.settings.quick_steps_unknown', names: parsed[:unknown].join(', ')) %></span>
+  <% end %>
+  <% if parsed[:bad].any? %>
+    <span class="ie-bad-steps warning"><%= l('inline_edit.settings.quick_steps_bad', lines: parsed[:bad].join('; ')) %></span>
+  <% end %>
+</p>
