@@ -295,12 +295,17 @@
     }
     if (busy) setBusy(false);
     enterEdit('status_id');
-    const row = $all('[data-ie-key="status_id"]', details()).find((r) => r._ie);
-    const copy = row && row._ie.copies.find((el) => el.tagName === 'SELECT');
-    if (copy) {
-      copy.value = toId;
-      copy.dispatchEvent(new Event('change', { bubbles: true }));
+    // pick the status in the form itself (looked up now, never a reference from before a redraw); the panel's
+    // copy follows when Redmine redraws the form for it
+    const target = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
+    if (target && Array.from(target.options).some((o) => o.value === toId)) {
+      target.value = toId;
+      fireRefresh([target]);
       await formIdle();
+      mountAll();
+      const row = $all('[data-ie-key="status_id"]', details()).find((r) => r._ie);
+      if (row) row._ie.copies.forEach((c, i) => copyControl(row._ie.reals[i], c));
+      refreshMarks();
     }
     showErrors(msg);
   }
