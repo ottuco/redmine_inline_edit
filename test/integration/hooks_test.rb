@@ -126,4 +126,11 @@ class InlineEditHooksTest < Redmine::IntegrationTest
 
     assert_equal "New \u2192 Assigned", Setting.plugin_inline_edit['quick_steps']
   end
+  def test_lines_that_are_not_understood_are_listed_on_the_settings_page
+    quick_steps("New \u2013 Assigned\nNew \u2192 Assigned \u2192 Resolved\nNew \u2192 New")
+    log_user('admin', 'admin')
+    get '/settings/plugin/inline_edit'
+
+    assert_select '.ie-bad-steps', text: /New \u2013 Assigned.*Assigned \u2192 Resolved.*New \u2192 New/m
+  end
 end

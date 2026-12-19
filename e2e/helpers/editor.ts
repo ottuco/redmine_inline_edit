@@ -101,5 +101,7 @@ export async function markNoReload(page: Page): Promise<() => Promise<void>> {
 export const quick = (page: Page) => page.locator('div.issue.details .ie-quick');
 export const stepButton = (page: Page, label: string) => quick(page).locator('.ie-step', { hasText: label });
 export async function moveTo(page: Page, label: string): Promise<void> {
-  await quick(page).locator('.ie-move').selectOption({ label });
+  const open = quick(page).locator('.ie-move');
+  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
+  await quick(page).locator('.ie-menu button', { hasText: label }).click();
 }

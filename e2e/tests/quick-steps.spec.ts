@@ -38,7 +38,8 @@ test('Q2. no button for a move the workflow forbids', async ({ as }) => {
   await expectShown(page, 'status', 'Feedback');
 
   await expect(stepButton(page, 'Closed')).toHaveCount(0);
-  await expect(quick(page).locator('.ie-move option', { hasText: 'Closed' })).toHaveCount(0);
+  await quick(page).locator('.ie-move').click();
+  await expect(quick(page).locator('.ie-menu button', { hasText: 'Closed' })).toHaveCount(0);
 });
 
 test('Q3. Move to... lists the other allowed statuses and saves', async ({ as }) => {
@@ -47,7 +48,8 @@ test('Q3. Move to... lists the other allowed statuses and saves', async ({ as })
   const saves = countSaves(page, id);
   const noReload = await markNoReload(page);
 
-  await expect(quick(page).locator('.ie-move option')).toHaveText(['Move to…', 'Feedback', 'Closed']);
+  await quick(page).locator('.ie-move').click();
+  await expect(quick(page).locator('.ie-menu button')).toHaveText(['Feedback', 'Closed']);
   await moveTo(page, 'Feedback');
 
   await expectShown(page, 'status', 'Feedback');
@@ -107,4 +109,46 @@ test('Q6. a move after someone else\'s change overwrites nothing', async ({ as }
   await openTicket(after, id);
   await expectShown(after, 'status', 'New');
   await expectShown(after, 'priority', 'High');
+});
+
+test('Q7. with Redmine\'s Edit form open, a step sets its status instead of saving', async ({ as }) => {
+  const page = await as('sara');
+  const id = await createTicket(page, { subject: uniqueSubject('EditForm') });
+  const saves = countSaves(page, id);
+  await page.locator('#content .contextual a', { hasText: 'Edit' }).first().click();
+  await expect(page.locator('#update')).toBeVisible();
+  await page.locator('#issue_notes').fill('My reply, not lost.');
+
+  await stepButton(page, 'Assigned').click();
+  await page.waitForTimeout(1500); // a save, if one were sent, would have landed by now
+  await expect(page.locator('#update #issue_status_id option:checked')).toHaveText('Assigned');
+  await expect(page.locator('#issue_notes')).toHaveValue('My reply, not lost.');
+  expect(saves.count()).toBe(0);
+});
+
+test('Q8. the Move to... menu does not save on an arrow key', async ({ as }) => {
+  const page = await as('sara');
+  const id = await createTicket(page, { subject: uniqueSubject('Keys') });
+  const saves = countSaves(page, id);
+  await quick(page).locator('.ie-move').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  expect(saves.count()).toBe(0);
+  await expectShown(page, 'status', 'New');
+});
+
+test('Q9. no second move starts while a refused one opens the panel', async ({ as }) => {
+  const page = await as('sara');
+  const id = await createTicket(page, { subject: uniqueSubject('Race') });
+  const saves = countSaves(page, id);
+  // slow down Redmine's form refreshes, so the panel takes a while to open after the refusal
+  await page.route(/\/issues\/\d+\/edit\.js/, async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+
+  await stepButton(page, 'Resolved').click(); // refused: Resolved needs an estimated time
+  await expect.poll(() => saves.count()).toBe(1);
+  await stepButton(page, 'Assigned').click({ force: true });
+  await expect(errors(page)).toContainText('Estimated time cannot be blank');
+  await page.waitForTimeout(1000);
+  expect(saves.count()).toBe(1);
 });

@@ -201,15 +201,48 @@
       btn.textContent = '\u2192 ' + o.text.trim();
       box.appendChild(btn);
     });
+    // A button and a list of buttons, not a select: a closed select changes on an arrow key on Windows and Linux.
     if (others.length) {
-      const menu = document.createElement('select');
-      menu.className = 'ie-move';
-      menu.setAttribute('aria-label', text('move_to_label'));
-      menu.appendChild(new Option(text('move_to'), ''));
-      others.forEach((o) => menu.appendChild(new Option(o.text.trim(), o.value)));
-      box.appendChild(menu);
+      const more = document.createElement('div');
+      more.className = 'ie-more';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'ie-move';
+      open.setAttribute('aria-haspopup', 'true');
+      open.setAttribute('aria-expanded', 'false');
+      open.setAttribute('aria-label', text('move_to_label'));
+      open.textContent = text('move_to');
+      const menu = document.createElement('div');
+      menu.className = 'ie-menu';
+      menu.hidden = true;
+      others.forEach((o) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ie-item';
+        item.dataset.status = o.value;
+        item.textContent = o.text.trim();
+        menu.appendChild(item);
+      });
+      more.appendChild(open);
+      more.appendChild(menu);
+      box.appendChild(more);
     }
     return box;
+  }
+
+  function toggleMenu(show) {
+    const menu = $1('.ie-quick .ie-menu');
+    const open = $1('.ie-quick .ie-move');
+    if (!menu || !open) return;
+    menu.hidden = !show;
+    open.setAttribute('aria-expanded', String(show));
+    if (show) { const first = $1('button', menu); if (first) first.focus(); }
+  }
+
+  // Redmine's own Edit form (or a Quote) is open: what is typed there must not be sent or lost by a quick move.
+  function editFormOpen() {
+    const update = $1('#update');
+    return !!(update && update.offsetParent !== null);
   }
 
   // One click: sets the status in the edit form, lets Redmine redraw the form for it, and sends the form the
@@ -218,6 +251,14 @@
     if (busy || editing || !statusId) return;
     const select = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
     if (!select) return;
+    toggleMenu(false);
+    if (editFormOpen()) {
+      // set the status in that form and leave the saving to its own Submit button
+      select.value = statusId;
+      fireRefresh([select]);
+      $1('#update').scrollIntoView({ block: 'start' });
+      return;
+    }
     const from = savedStatus();
     setBusy(true);
     try {
@@ -227,17 +268,16 @@
       const notes = $1('#issue_notes', form());
       if (notes) notes.value = '';
       const result = await post();
-      setBusy(false);
       if (result.ok) {
+        setBusy(false);
         render(result.doc);
         flashSaved();
       } else {
         await openRefused(from, statusId, result.msg);
       }
     } catch (err) {
-      if (busy) setBusy(false);
-      await openRefused(from, statusId, '<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
       if (window.console) console.warn('inline edit: quick move failed', err);
+      if (!editing) await openRefused(from, statusId, '<p>' + escapeHtml(text('not_saved').replace('%{status}', '-')) + '</p>');
     } finally {
       if (busy) setBusy(false);
     }
@@ -245,6 +285,7 @@
 
   // After a refused quick move: puts the form back on the saved status (so the panel's "was" is right), opens
   // the panel, picks the wanted status in it the way a person would, and shows why the move was refused.
+  // Called while busy, so no other move starts before the panel is open.
   async function openRefused(fromId, toId, msg) {
     const real = controlsFor('status_id').find((el) => el.tagName === 'SELECT');
     if (real && fromId && real.value !== fromId) {
@@ -252,6 +293,7 @@
       fireRefresh([real]);
       await formIdle();
     }
+    if (busy) setBusy(false);
     enterEdit('status_id');
     const row = $all('[data-ie-key="status_id"]', details()).find((r) => r._ie);
     const copy = row && row._ie.copies.find((el) => el.tagName === 'SELECT');
@@ -734,8 +776,15 @@
       if (t.closest('.ie-head .ie-cancel')) { e.preventDefault(); cancel(false); return; }
       if (t.closest('.ie-errors .ie-reload')) { e.preventDefault(); window.location.reload(); return; }
       if (t.closest('.ie-start')) { e.preventDefault(); enterEdit(null); return; }
-      const step = t.closest('.ie-quick .ie-step');
+      const step = t.closest('.ie-quick .ie-step, .ie-quick .ie-item');
       if (step) { e.preventDefault(); quickMove(step.dataset.status); return; }
+      if (t.closest('.ie-quick .ie-move')) {
+        e.preventDefault();
+        const menu = $1('.ie-quick .ie-menu');
+        toggleMenu(!!menu && menu.hidden);
+        return;
+      }
+      if (!t.closest('.ie-quick .ie-menu')) toggleMenu(false);
       if (editing || busy) return;
       const row = t.closest('.ie-editable');
       if (!row || !details() || !details().contains(row)) return;
@@ -746,15 +795,14 @@
       enterEdit(row.dataset.ieKey);
     });
 
-    document.addEventListener('change', (e) => {
-      const menu = e.target.closest && e.target.closest('.ie-quick .ie-move');
-      if (!menu || !menu.value) return;
-      const id = menu.value;
-      menu.value = '';
-      quickMove(id);
-    });
-
     document.addEventListener('keydown', (e) => {
+      const menu = $1('.ie-quick .ie-menu');
+      if (e.key === 'Escape' && menu && !menu.hidden) {
+        e.preventDefault();
+        toggleMenu(false);
+        $1('.ie-quick .ie-move').focus();
+        return;
+      }
       if (!editing) return;
       if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(true); }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }

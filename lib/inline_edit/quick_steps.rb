@@ -9,23 +9,34 @@ module InlineEdit
 
     module_function
 
-    # -> { steps: { from_id => [to_id, ...] }, unknown: [name, ...] }
+    # -> { steps: { from_id => [to_id, ...] }, unknown: [name, ...], bad: [line, ...] }
+    # bad: lines that are not one "From → To" pair, move to the same status, or are past the two per status.
     def parse(text)
       by_name = IssueStatus.all.index_by { |s| key(s.name) }
       steps = Hash.new { |h, k| h[k] = [] }
       unknown = []
+      bad = []
       text.to_s.each_line do |line|
-        names = line.split(ARROW)
-        next unless names.size == 2 && names.none?(&:blank?)
+        next if line.blank?
+
+        names = line.strip.split(ARROW)
+        unless names.size == 2 && names.none?(&:blank?)
+          bad << line.squish
+          next
+        end
 
         from, to = names.map { |n| by_name[key(n)] }
         names.zip([from, to]).each { |n, s| unknown << n.squish unless s }
-        next unless from && to && from != to
+        next unless from && to
 
         list = steps[from.id]
-        list << to.id unless list.include?(to.id) || list.size >= MAX_PER_STATUS
+        if from == to || list.size >= MAX_PER_STATUS
+          bad << line.squish
+        else
+          list << to.id unless list.include?(to.id)
+        end
       end
-      { steps: steps.to_h, unknown: unknown.uniq }
+      { steps: steps.to_h, unknown: unknown.uniq, bad: bad }
     end
 
     def key(name)
