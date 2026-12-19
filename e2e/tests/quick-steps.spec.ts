@@ -169,3 +169,52 @@ test('Q10. the buttons do not cover the fields', async ({ as }) => {
     expect(overlaps, `bar overlaps field row ${i}`).toBeFalsy();
   }
 });
+
+test('Q11. the buttons sit in the top action bar, not over the fields', async ({ as }) => {
+  const page = await as('sara');
+  await createTicket(page, { subject: uniqueSubject('Bar') });
+  await expect(quick(page)).toBeVisible();
+  await expect(page.locator('div.issue.details .ie-quick')).toHaveCount(0);
+  await expect(page.locator('#content > .contextual .ie-quick')).toHaveCount(1); // the top bar only
+});
+
+// A stand-in for plugins whose script sits in the Edit form and decorates the page when it runs (one adds a
+// Reply link to each action bar and, for newest-first history, moves the Edit form into the history).
+const decorator = (newestFirst: boolean) => `$(function () {
+  $('#content > .contextual').each(function () { $('<a class="fake-reply" href="#">Reply</a>').prependTo(this); });
+  ${newestFirst ? "if ($('#history').length) $('#update').prependTo($('#history'));" : ''}
+});`;
+
+for (const newestFirst of [false, true]) test(`Q12. page scripts run again after a save without doubling what they add${newestFirst ? ' (history newest first)' : ''}`, async ({ as }) => {
+  const DECORATOR = decorator(newestFirst);
+  const page = await as('sara');
+  await createTicket(page, { subject: uniqueSubject('Decorated') });
+  // the page as loaded: the script inside the Edit form runs once
+  await page.evaluate((code) => {
+    const s = document.createElement('script');
+    s.textContent = code;
+    document.querySelector('#update')!.appendChild(s);
+  }, DECORATOR);
+  // every page a save brings back carries the same script in its Edit form
+  await page.route(/\/issues\/\d+$/, async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.continue();
+    const res = await route.fetch();
+    const html = await res.text();
+    const body = html.replace(/<div id="update"[^>]*>/, (m) => `${m}<script>${DECORATOR}</script>`);
+    await route.fulfill({ response: res, body });
+  });
+  const bars = await page.locator('#content > .contextual').count();
+  await expect(page.locator('.fake-reply')).toHaveCount(bars);
+
+  await stepButton(page, 'Assigned').click(); // a save that redraws the page parts
+  await expectShown(page, 'status', 'Assigned');
+  await expect(page.locator('.fake-reply')).toHaveCount(bars);
+  await expect(page.locator('#update form#issue-form')).toHaveCount(1);
+
+  await pick(page, 'priority', 'High'); // and the panel's own save
+  await save(page);
+  await expectViewMode(page);
+  await expectShown(page, 'priority', 'High');
+  await expect(page.locator('.fake-reply')).toHaveCount(bars);
+  await expect(page.locator('#update form#issue-form')).toHaveCount(1);
+});
