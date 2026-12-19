@@ -18,6 +18,11 @@ en:
     reload: "Reload the ticket (your unsaved changes are lost)."
     "yes": "Yes"
     "no": "No"
+    move_to: "Move to…"
+    move_to_label: "Move this ticket to another status"
     settings:
       excluded_fields: "Fields not edited inline"
       excluded_fields_info: "Comma-separated: status_id, priority_id, assigned_to_id, category_id, fixed_version_id, start_date, due_date, done_ratio, estimated_hours, subject, description, cf_<id>."
+      quick_steps: "Quick status steps"
+      quick_steps_info: "One per line: From status → To status (or ->). Up to two per status. A button shows only when the workflow allows the move."
+      quick_steps_unknown: "Not found: %{names}"
