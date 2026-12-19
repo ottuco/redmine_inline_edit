@@ -311,7 +311,7 @@
         t.row.classList.add('ie-select2');
       }
     });
-    t.row._ie = { reals: ed.reals, copies: ed.copies };
+    t.row._ie = { reals: ed.reals, copies: ed.copies, widgets: (ed.select2 || []).map(Boolean) };
   }
 
   function unmount(t) {
@@ -329,7 +329,9 @@
   function mountAll() {
     targets().forEach((t) => {
       const current = t.row._ie;
-      const fresh = current && current.reals.every((el) => el.isConnected && !el.disabled);
+      // a field that got its select2 widget after the copy was made is copied again, to get the widget too
+      const fresh = current && current.reals.every((el, i) =>
+        el.isConnected && !el.disabled && !!select2Of(el) === !!(current.widgets && current.widgets[i]));
       if (editable(t.key)) {
         if (!fresh) mount(t);
         if (!baseline.has(t.key)) { baseline.set(t.key, serialize(t.key)); was.set(t.key, display(t.key)); }
@@ -657,6 +659,13 @@
       mountAll();
       refreshMarks();
       if (key && document.activeElement === document.body) focusField(key);
+      // scripts in the redrawn form set up their widgets (select2) on document ready, which jQuery runs a tick
+      // later: look again then
+      setTimeout(() => {
+        if (!editing) return;
+        mountAll();
+        refreshMarks();
+      }, 0);
     });
     observer.observe(attrs, { childList: true });
   }
